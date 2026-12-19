@@ -1449,5 +1449,122 @@ ${settings.footerNote}`;
       lucide.createIcons();
     });
   </script>
+
+  <!-- Firebase Cloud Sync (Firestore Real-Time) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBTDMy7-ILJ-_8FkpVn27SwgQ1-oB-jmEg",
+      authDomain: "sp-coupon.firebaseapp.com",
+      projectId: "sp-coupon",
+      storageBucket: "sp-coupon.firebasestorage.app",
+      messagingSenderId: "425479185851",
+      appId: "1:425479185851:web:25858c9f1019aa586b509e",
+      measurementId: "G-21KGSDKCHQ"
+    };
+
+    const statusDot = document.getElementById('cloud-status-dot');
+    const statusText = document.getElementById('cloud-status-text');
+
+    function setCloudStatus(online, text) {
+      if (!statusDot || !statusText) return;
+      statusDot.className = online
+        ? 'w-2.5 h-2.5 rounded-full bg-emerald-400'
+        : 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      statusText.textContent = text;
+    }
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      window.cloudAPI = {
+        async saveCoupon(coupon) {
+          try {
+            await setDoc(doc(db, 'coupons', coupon.id), coupon);
+          } catch (e) {
+            console.warn('Cloud saveCoupon error:', e);
+          }
+        },
+        async deleteCoupon(id) {
+          try {
+            await deleteDoc(doc(db, 'coupons', id));
+          } catch (e) {
+            console.warn('Cloud deleteCoupon error:', e);
+          }
+        },
+        async saveWinner(winner) {
+          try {
+            await setDoc(doc(db, 'winners', winner.id), winner);
+          } catch (e) {
+            console.warn('Cloud saveWinner error:', e);
+          }
+        },
+        async deleteWinner(id) {
+          try {
+            await deleteDoc(doc(db, 'winners', id));
+          } catch (e) {
+            console.warn('Cloud deleteWinner error:', e);
+          }
+        },
+        async saveSettings(newSettings) {
+          try {
+            await setDoc(doc(db, 'config', 'shop'), newSettings);
+          } catch (e) {
+            console.warn('Cloud saveSettings error:', e);
+          }
+        }
+      };
+
+      // Real-time listener: Coupons
+      onSnapshot(collection(db, 'coupons'), (snapshot) => {
+        const list = [];
+        snapshot.forEach((d) => list.push(d.data()));
+        list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        if (typeof window._applyCloudCoupons === 'function') {
+          window._applyCloudCoupons(list);
+        }
+        setCloudStatus(true, 'Cloud Synced (Online)');
+      }, (err) => {
+        console.warn('Coupons snapshot error:', err);
+        setCloudStatus(false, 'Local Mode (Offline)');
+      });
+
+      // Real-time listener: Winners
+      onSnapshot(collection(db, 'winners'), (snapshot) => {
+        const list = [];
+        snapshot.forEach((d) => list.push(d.data()));
+        list.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+        if (typeof window._applyCloudWinners === 'function') {
+          window._applyCloudWinners(list);
+        }
+      }, (err) => {
+        console.warn('Winners snapshot error:', err);
+        setCloudStatus(false, 'Cloud Permission Denied');
+      });
+
+      // Real-time listener: Settings
+      onSnapshot(doc(db, 'config', 'shop'), (docSnap) => {
+        if (docSnap.exists() && typeof window._applyCloudSettings === 'function') {
+          window._applyCloudSettings(docSnap.data());
+        }
+      }, (err) => {
+        console.warn('Settings snapshot error:', err);
+        setCloudStatus(false, 'Cloud Permission Denied');
+      });
+    } catch (e) {
+      console.warn('Firebase init error:', e);
+      setCloudStatus(false, 'Local Mode (Offline)');
+    }
+  </script>
 </body>
 </html>
