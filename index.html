@@ -41,12 +41,12 @@
       transition: width 0.2s ease, padding 0.2s ease;
     }
     .thermal-paper.size-58 {
-      width: 220px; /* Visual preview for 58mm (~48mm printable) */
-      padding: 12px 10px 18px;
+      width: 220px;
+      padding: 10px 8px 10px;
     }
     .thermal-paper.size-80 {
-      width: 302px; /* Visual preview for 80mm (~72mm printable) */
-      padding: 14px 14px 20px;
+      width: 302px;
+      padding: 12px 12px 12px;
     }
     .thermal-dashed {
       border-top: 1px dashed #000000;
@@ -65,7 +65,6 @@
       word-break: break-all;
     }
 
-    /* Pulse animations for primary buttons */
     @keyframes btnGlow {
       0%, 100% { box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35); }
       50% { box-shadow: 0 12px 34px rgba(16, 185, 129, 0.6); }
@@ -90,7 +89,6 @@
         overflow: hidden !important;
       }
 
-      /* Hide everything except the thermal print area */
       body > *:not(#thermal-print-area) {
         display: none !important;
       }
@@ -129,13 +127,16 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
+  <!-- Hidden Thermal Print Target -->
+  <div id="thermal-print-area" class="hidden"></div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-gray-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 max-w-sm border border-gray-700 no-print">
     <i id="toast-icon" data-lucide="check-circle" class="w-5 h-5 text-emerald-400 shrink-0"></i>
     <span id="toast-message" class="text-sm font-medium"></span>
   </div>
 
-  <!-- Custom Confirm Modal (No native alert/confirm) -->
+  <!-- Custom Confirm Modal -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center gap-3 text-rose-600">
@@ -193,530 +194,389 @@
   <!-- Main Content -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 no-print">
 
-    <!-- ================= DIRECT ESC/POS PRINTER BAR (ALWAYS VISIBLE) ================= -->
+    <!-- ================= DIRECT ESC/POS PRINTER BAR ================= -->
     <section class="bg-slate-900 text-white rounded-3xl p-4 sm:p-5 shadow-xl border border-slate-700/80 space-y-3">
       <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <!-- Connection Status & Name -->
+        <!-- Connection Status & Cloud Sync Badge -->
         <div class="flex flex-wrap items-center gap-3">
           <div class="flex items-center gap-2.5 bg-slate-800/90 px-3.5 py-2 rounded-2xl border border-slate-700">
             <span id="printer-status-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
             <span id="printer-status-text" class="text-xs sm:text-sm font-bold text-slate-200">ডিসকানেক্টেড (Disconnected)</span>
           </div>
+          <div class="flex items-center gap-2 bg-slate-800/90 px-3 py-2 rounded-2xl border border-slate-700">
+            <span id="cloud-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <span id="cloud-status-text" class="text-xs font-bold text-slate-200">Local Mode (Offline)</span>
+          </div>
           <span id="printer-device-name" class="hidden text-xs font-mono font-semibold text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 px-3 py-1.5 rounded-xl"></span>
         </div>
 
-        <!-- Connect / Test / Disconnect Buttons -->
+        <!-- Connect Buttons -->
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="connectWebUSB()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow transition active:scale-[0.98]">
-            <i data-lucide="usb" class="w-4 h-4"></i>
-            <span>USB প্রিন্টার কানেক্ট (WebUSB)</span>
+          <button onclick="connectUSBPrinter()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="usb" class="w-4 h-4"></i> USB প্রিন্টার কানেক্ট
           </button>
-          <button type="button" onclick="connectWebBluetooth()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold shadow transition active:scale-[0.98]">
-            <i data-lucide="bluetooth" class="w-4 h-4"></i>
-            <span>ব্লুটুথ প্রিন্টার কানেক্ট (BLE)</span>
+          <button onclick="connectBLEPrinter()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="bluetooth" class="w-4 h-4"></i> ব্লুটুথ কানেক্ট
           </button>
-          <button id="btn-test-print" type="button" onclick="runTestPrint()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold shadow transition active:scale-[0.98]">
-            <i data-lucide="printer" class="w-4 h-4"></i>
-            <span>Test Print (টেস্ট প্রিন্ট)</span>
+          <button onclick="testDirectPrint()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="file-check" class="w-4 h-4"></i> টেস্ট প্রিন্ট
           </button>
-          <button id="btn-disconnect-printer" type="button" onclick="disconnectPrinter()" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow transition active:scale-[0.98]">
-            <i data-lucide="plug-zap" class="w-4 h-4"></i>
-            <span>Disconnect</span>
+          <button id="btn-disconnect-printer" onclick="disconnectPrinter()" class="hidden px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="unplug" class="w-4 h-4"></i> ডিসকানেক্ট
           </button>
         </div>
       </div>
 
-      <!-- Quick Size Toggle, Auto-Print Toggle & Browser Compatibility Note -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-slate-800">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-1.5 bg-slate-800 p-1 rounded-xl border border-slate-700">
-            <button type="button" onclick="setPaperSize('58')" id="bar-size-58" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950">58mm</button>
-            <button type="button" onclick="setPaperSize('80')" id="bar-size-80" class="px-3 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">80mm</button>
-          </div>
-          <label class="inline-flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-semibold text-slate-200 select-none">
-            <input id="bar-autoprint" type="checkbox" onchange="toggleAutoPrint(this.checked)" class="w-4 h-4 accent-emerald-500 rounded" />
-            <span>কুপন তৈরি হলেই অটো ডাইরেক্ট প্রিন্ট</span>
-          </label>
+      <!-- Quick Paper Size & Auto Print -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800 text-xs sm:text-sm">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-400 font-semibold">পেপার সাইজ:</span>
+          <button id="quick-58-btn" onclick="setPaperWidth('58')" class="px-3 py-1 rounded-lg font-bold transition bg-amber-400 text-slate-950">58mm</button>
+          <button id="quick-80-btn" onclick="setPaperWidth('80')" class="px-3 py-1 rounded-lg font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">80mm</button>
         </div>
-        <p class="text-[11px] text-slate-400 flex items-center gap-1.5">
-          <i data-lucide="info" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
-          <span>WebUSB / Web Bluetooth কাজ করে Google Chrome বা Microsoft Edge-এ (সরাসরি HTML ফাইল বা HTTPS-এ; প্রিভিউ iframe-এ নয়)।</span>
-        </p>
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input type="checkbox" id="quick-auto-print" onchange="toggleAutoPrint(this.checked)" class="w-4 h-4 rounded accent-emerald-500" />
+          <span class="text-slate-200 font-medium">কুপন তৈরি হলেই অটো প্রিন্ট</span>
+        </label>
       </div>
     </section>
 
     <!-- ================= TAB 1: GENERATE COUPON ================= -->
     <section id="tab-generate" class="tab-panel space-y-6">
-      <!-- Quick Stats Row -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-gray-200 flex items-center gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-            <i data-lucide="calendar-check" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">আজকের কুপন (Today)</p>
-            <p id="stat-today-count" class="text-2xl font-black text-gray-900">0</p>
-          </div>
-        </div>
-        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-gray-200 flex items-center gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-            <i data-lucide="ticket" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">এই মাসের কুপন (Month)</p>
-            <p id="stat-month-count-home" class="text-2xl font-black text-gray-900">0</p>
-          </div>
-        </div>
-        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-gray-200 flex items-center gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-            <i data-lucide="layers" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">মোট কুপন (Total)</p>
-            <p id="stat-total-count-home" class="text-2xl font-black text-gray-900">0</p>
-          </div>
-        </div>
-      </div>
-
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Left: 1-Click Generator & Quick Thermal Controls -->
-        <div class="lg:col-span-6 bg-white rounded-3xl shadow-sm border border-gray-200 p-6 sm:p-7 space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              অটোমেটিক তারিখ ও সময় (Auto Date &amp; Time)
-            </span>
-            <span class="text-xs font-semibold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-lg">
-              Shortcut: <kbd class="font-mono font-bold text-gray-800">Enter</kbd> / <kbd class="font-mono font-bold text-gray-800">Space</kbd>
-            </span>
-          </div>
 
-          <!-- Live Clock -->
-          <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-center">
-            <p id="live-date" class="text-lg font-bold text-slate-700">--/--/----</p>
-            <p id="live-time" class="text-4xl font-black text-indigo-700 tracking-wider font-mono mt-1">--:--:-- --</p>
-          </div>
+        <!-- Left: 1-Click Generator & Live Stats -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="bg-white rounded-3xl shadow-sm border border-gray-200 p-6 sm:p-8 text-center space-y-6">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs sm:text-sm font-bold border border-indigo-100">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+              <span id="live-clock">--/--/---- | --:--:--</span>
+            </div>
 
-          <!-- Thermal Quick Controls -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gray-50 rounded-2xl p-4 border border-gray-200">
-            <!-- Paper Size Switcher -->
-            <div class="space-y-1.5">
-              <p class="text-xs font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
-                <i data-lucide="receipt" class="w-3.5 h-3.5"></i> থার্মাল পেপার সাইজ
-              </p>
-              <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-gray-200">
-                <button type="button" onclick="setPaperSize('58')" id="btn-size-58" class="py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-white">58mm</button>
-                <button type="button" onclick="setPaperSize('80')" id="btn-size-80" class="py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:bg-gray-100">80mm</button>
+            <div>
+              <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900">১-ক্লিকে নতুন কুপন তৈরি করুন</h2>
+              <p class="text-sm text-gray-500 mt-1">কোনো কাস্টমার ডিটেইলস লাগবে না। ইউনিক কোড ও তারিখ অটো জেনারেট হবে।</p>
+            </div>
+
+            <button onclick="generateInstantCoupon()" class="generate-btn-glow w-full max-w-md mx-auto py-5 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-lg sm:text-xl flex items-center justify-center gap-3 transition transform active:scale-95">
+              <i data-lucide="sparkles" class="w-6 h-6"></i>
+              <span>নতুন কুপন তৈরি করুন</span>
+            </button>
+            <p class="text-xs text-gray-400">দ্রুত জেনারেট করতে কিবোর্ডের <kbd class="px-1.5 py-0.5 bg-gray-100 border rounded font-mono text-gray-700">Enter</kbd> অথবা <kbd class="px-1.5 py-0.5 bg-gray-100 border rounded font-mono text-gray-700">Space</kbd> চাপুন।</p>
+
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-3 gap-3 pt-2">
+              <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-3">
+                <p class="text-xs font-semibold text-emerald-700">আজকের কুপন</p>
+                <p id="stat-today-count" class="text-2xl font-black text-emerald-800 mt-0.5">0</p>
+              </div>
+              <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-3">
+                <p class="text-xs font-semibold text-indigo-700">এই মাসে</p>
+                <p id="stat-month-count-home" class="text-2xl font-black text-indigo-800 mt-0.5">0</p>
+              </div>
+              <div class="bg-amber-50 border border-amber-100 rounded-2xl p-3">
+                <p class="text-xs font-semibold text-amber-700">মোট কুপন</p>
+                <p id="stat-total-count-home" class="text-2xl font-black text-amber-800 mt-0.5">0</p>
               </div>
             </div>
-
-            <!-- Auto-Print Toggle -->
-            <div class="flex flex-col justify-center space-y-1.5">
-              <p class="text-xs font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
-                <i data-lucide="printer" class="w-3.5 h-3.5"></i> অটো-প্রিন্ট
-              </p>
-              <label class="flex items-center gap-2.5 cursor-pointer bg-white px-3 py-2 rounded-xl border border-gray-200 select-none">
-                <input id="quick-autoprint" type="checkbox" onchange="toggleAutoPrint(this.checked)" class="w-4 h-4 accent-emerald-600 rounded" />
-                <span class="text-xs font-semibold text-gray-800">তৈরির পর প্রিন্ট হবে</span>
-              </label>
-            </div>
           </div>
 
-          <!-- Big 1-Click Generate Button -->
-          <button onclick="generateInstantCoupon()" class="w-full py-5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-600 hover:to-teal-600 text-white font-extrabold text-xl shadow-xl flex flex-col items-center justify-center gap-1 transition active:scale-[0.98] generate-btn-glow">
-            <span class="flex items-center gap-2.5">
-              <i data-lucide="sparkles" class="w-6 h-6 text-amber-200"></i>
-              <span>নতুন কুপন তৈরি করুন</span>
-            </span>
-            <span class="text-xs font-semibold text-emerald-100 tracking-wider uppercase">(Generate Coupon)</span>
-          </button>
-
-          <p class="text-xs text-center text-gray-500">
-            কোনো কাস্টমারের নাম বা ফোন নম্বর লেখার প্রয়োজন নেই। বাটনে ক্লিক করলেই বা কিবোর্ডে Enter/Space চাপলেই স্লিপ তৈরি হয়ে যাবে।
-          </p>
+          <!-- Recent 5 Coupons -->
+          <div class="bg-white rounded-3xl shadow-sm border border-gray-200 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                <i data-lucide="history" class="w-4 h-4 text-indigo-600"></i>
+                সাম্প্রতিক ৫টি কুপন
+              </h3>
+              <button onclick="switchTab('list')" class="text-xs font-bold text-indigo-600 hover:underline">সব দেখুন →</button>
+            </div>
+            <div id="recent-coupons-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+            <p id="recent-empty" class="text-center text-sm text-gray-400 py-4 hidden">এখনো কোনো কুপন তৈরি হয়নি।</p>
+          </div>
         </div>
 
         <!-- Right: Live Thermal Receipt Preview -->
-        <div class="lg:col-span-6 bg-white rounded-3xl shadow-sm border border-gray-200 p-6 space-y-5">
+        <div class="lg:col-span-5 bg-white rounded-3xl shadow-sm border border-gray-200 p-5 space-y-4">
           <div class="flex items-center justify-between">
-            <h2 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+            <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
               <i data-lucide="receipt" class="w-5 h-5 text-slate-700"></i>
-              থার্মাল রিসিপ্ট প্রিভিউ (<span id="preview-size-label">58mm</span>)
-            </h2>
-            <span id="preview-status-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">অপেক্ষমান</span>
+              থার্মাল প্রিন্ট প্রিভিউ
+            </h3>
+            <span id="preview-status-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">অপেক্ষায়</span>
           </div>
 
           <!-- Empty State -->
-          <div id="ticket-empty-state" class="border-2 border-dashed border-gray-300 rounded-2xl p-10 text-center bg-gray-50/70">
-            <div class="w-14 h-14 mx-auto rounded-2xl bg-white border border-gray-200 text-gray-400 flex items-center justify-center mb-3 shadow-sm">
-              <i data-lucide="printer" class="w-7 h-7"></i>
-            </div>
-            <p class="text-sm font-bold text-gray-700">এখনো কোনো কুপন সিলেক্ট করা নেই</p>
-            <p class="text-xs text-gray-500 mt-1">নতুন কুপন তৈরি করুন বা নিচের তালিকা থেকে রিপ্রিন্ট করুন।</p>
+          <div id="ticket-empty-state" class="border-2 border-dashed border-gray-200 rounded-2xl py-16 text-center space-y-2 text-gray-400">
+            <i data-lucide="ticket" class="w-12 h-12 mx-auto opacity-40"></i>
+            <p class="text-sm font-medium">নতুন কুপন তৈরি করলে এখানে স্লিপ দেখাবে</p>
           </div>
 
-          <!-- Active Receipt Container -->
-          <div id="ticket-preview-container" class="hidden space-y-5">
-            <div class="bg-gray-100 rounded-2xl py-6 px-3 overflow-x-auto flex justify-center border border-gray-200">
-              <!-- Live Pure Black & White Thermal Receipt Preview -->
-              <div id="live-thermal-receipt" class="thermal-paper size-58">
-                <!-- Populated by JS buildThermalHTML() -->
-              </div>
+          <!-- Ticket Container -->
+          <div id="ticket-preview-container" class="hidden space-y-4">
+            <div class="bg-gray-100 p-4 rounded-2xl overflow-x-auto">
+              <div id="live-thermal-receipt" class="thermal-paper size-58"></div>
             </div>
 
-            <!-- Action Buttons -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <button onclick="directPrintCurrentTicket()" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition active:scale-[0.98]">
-                <i data-lucide="zap" class="w-4 h-4"></i>
-                <span>Direct Print (ESC/POS)</span>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="directPrintCurrent()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="zap" class="w-4 h-4"></i> Direct Print
               </button>
-              <button onclick="printCurrentTicket()" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl bg-black hover:bg-gray-800 text-white font-bold text-xs shadow transition active:scale-[0.98]">
-                <i data-lucide="printer" class="w-4 h-4"></i>
-                <span>Browser Print (58/80mm)</span>
+              <button onclick="printCurrentTicket()" class="py-2.5 px-3 rounded-xl bg-black hover:bg-gray-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="printer" class="w-4 h-4"></i> Browser Print
               </button>
-              <button onclick="copyCurrentCode()" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs shadow transition active:scale-[0.98]">
-                <i data-lucide="copy" class="w-4 h-4"></i>
-                <span>কপি কোড</span>
+              <button onclick="downloadCurrentTicketImage()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="download" class="w-4 h-4"></i> JPEG ডাউনলোড
               </button>
-              <button onclick="downloadCurrentTicketImage()" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow transition active:scale-[0.98]">
-                <i data-lucide="download" class="w-4 h-4"></i>
-                <span>JPEG ডাউনলোড</span>
-              </button>
-              <button onclick="shareCurrentWhatsApp()" class="col-span-2 flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow transition active:scale-[0.98]">
-                <i data-lucide="message-circle" class="w-4 h-4"></i>
-                <span>WhatsApp শেয়ার</span>
+              <button onclick="shareCurrentWhatsApp()" class="py-2.5 px-3 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp
               </button>
             </div>
+            <button onclick="copyCurrentCode()" class="w-full py-2 rounded-xl border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> শুধু কোড কপি করুন
+            </button>
           </div>
         </div>
-      </div>
-
-      <!-- Recent 5 Coupons List with Quick Reprint -->
-      <div class="bg-white rounded-3xl shadow-sm border border-gray-200 p-5 sm:p-6">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
-            <i data-lucide="history" class="w-5 h-5 text-indigo-600"></i>
-            সাম্প্রতিক ৫টি কুপন (Recent 5 Coupons)
-          </h3>
-          <button onclick="switchTab('list')" class="text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
-            সব দেখুন <i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </button>
-        </div>
-        <div id="recent-coupons-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
-        <p id="recent-empty" class="text-sm text-gray-500 text-center py-4">এখনো কোনো কুপন তৈরি করা হয়নি।</p>
       </div>
     </section>
 
-    <!-- ================= TAB 2: ALL COUPONS ================= -->
-    <section id="tab-list" class="tab-panel hidden space-y-6">
-      <div class="bg-white rounded-3xl shadow-sm border border-gray-200 p-5 sm:p-6 space-y-5">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="flex flex-col sm:flex-row gap-3 flex-1">
-            <select id="filter-month" onchange="renderCouponsTable()" class="px-4 py-2.5 rounded-xl border border-gray-300 text-sm font-semibold text-gray-800 focus:ring-2 focus:ring-indigo-500 outline-none bg-white"></select>
-            <div class="relative flex-1 max-w-md">
-              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-              <input id="search-coupons" type="text" oninput="renderCouponsTable()" placeholder="কুপন কোড খুঁজুন (যেমন SPN-2026)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+    <!-- ================= TAB 2: ALL COUPONS LIST ================= -->
+    <section id="tab-list" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-3xl shadow-sm border border-gray-200 p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="filter-month" onchange="renderCouponsTable()" class="px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-semibold bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-3"></i>
+              <input id="search-coupons" oninput="renderCouponsTable()" type="text" placeholder="কোড দিয়ে খুঁজুন..." class="pl-9 pr-4 py-2 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
             </div>
           </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition">
-              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export CSV
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> CSV
             </button>
-            <button onclick="backupJSON()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold transition">
-              <i data-lucide="database" class="w-4 h-4"></i> Backup JSON
+            <button onclick="backupJSON()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="download" class="w-4 h-4"></i> Backup
             </button>
-            <label class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold transition cursor-pointer">
-              <i data-lucide="upload" class="w-4 h-4"></i> Restore JSON
-              <input id="restore-json-input" type="file" accept=".json" onchange="restoreJSON(event)" class="hidden" />
+            <label class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i> Restore
+              <input type="file" accept=".json" onchange="restoreJSON(event)" class="hidden" />
             </label>
-            <button onclick="clearSelectedMonth()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold transition">
-              <i data-lucide="trash-2" class="w-4 h-4"></i> Clear Month
+            <button onclick="clearSelectedMonth()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i> মাস মুছুন
             </button>
           </div>
         </div>
 
         <div class="overflow-x-auto rounded-2xl border border-gray-200">
           <table class="w-full text-left text-sm">
-            <thead class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+            <thead class="bg-gray-50 text-gray-700 font-bold border-b border-gray-200">
               <tr>
-                <th class="py-3.5 px-4 font-bold w-14">#</th>
-                <th class="py-3.5 px-4 font-bold">কুপন কোড (Coupon Code)</th>
-                <th class="py-3.5 px-4 font-bold">তারিখ (Date)</th>
-                <th class="py-3.5 px-4 font-bold">সময় (Time)</th>
-                <th class="py-3.5 px-4 font-bold text-center">অ্যাকশন (Actions)</th>
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-4">কুপন কোড</th>
+                <th class="py-3 px-4">তারিখ</th>
+                <th class="py-3 px-4">সময়</th>
+                <th class="py-3 px-4 text-center">অ্যাকশন</th>
               </tr>
             </thead>
-            <tbody id="coupons-table-body" class="divide-y divide-gray-100 bg-white"></tbody>
+            <tbody id="coupons-table-body" class="divide-y divide-gray-100"></tbody>
           </table>
-        </div>
-        <div id="table-empty" class="hidden text-center py-10 text-gray-500 text-sm">
-          এই মাসে কোনো কুপন পাওয়া যায়নি।
+          <p id="table-empty" class="text-center text-sm text-gray-400 py-10 hidden">এই ফিল্টারে কোনো কুপন পাওয়া যায়নি।</p>
         </div>
       </div>
     </section>
 
     <!-- ================= TAB 3: MONTHLY LOTTERY ================= -->
     <section id="tab-lottery" class="tab-panel hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Draw Controls -->
-        <div class="lg:col-span-5 bg-white rounded-3xl shadow-sm border border-gray-200 p-6 space-y-5">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
-              <i data-lucide="trophy" class="w-6 h-6"></i>
-            </div>
-            <div>
-              <h2 class="text-xl font-bold text-gray-900">মাসিক লটারি ড্র</h2>
-              <p class="text-xs text-gray-500">নির্বাচিত মাসের কুপন থেকে র‍্যান্ডমলি ১ জন বিজয়ী বেছে নিন।</p>
-            </div>
-          </div>
-
-          <div class="space-y-4">
-            <div>
-              <label for="lottery-month" class="block text-sm font-semibold text-gray-700 mb-1.5">মাস নির্বাচন করুন</label>
-              <select id="lottery-month" onchange="updateLotteryStats()" class="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-amber-500 outline-none bg-white"></select>
-            </div>
-
-            <div>
-              <label for="lottery-prize" class="block text-sm font-semibold text-gray-700 mb-1.5">উপহারের নাম (Prize)</label>
-              <input id="lottery-prize" type="text" placeholder="যেমন: Smart Watch / Bluetooth Speaker" class="w-full px-4 py-3 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
-            </div>
-
-            <div class="bg-indigo-50 rounded-2xl p-4 flex items-center justify-between border border-indigo-100">
-              <span class="text-sm font-semibold text-indigo-900">মোট যোগ্য কুপন:</span>
-              <span id="lottery-eligible-count" class="text-2xl font-black text-indigo-700">0</span>
-            </div>
-
-            <button id="start-draw-btn" onclick="startLuckyDraw()" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-lg shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed gold-glow">
-              <i data-lucide="sparkles" class="w-5 h-5"></i>
-              <span>ড্র শুরু করুন (Start Draw)</span>
-            </button>
-          </div>
+      <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 text-center">
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <select id="lottery-month" onchange="updateLotteryStats()" class="px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white font-semibold outline-none">
+          </select>
+          <input id="lottery-prize" type="text" placeholder="পুরস্কারের নাম (যেমন: স্মার্ট ওয়াচ)" class="px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder-indigo-200 outline-none w-full sm:w-64" />
         </div>
 
-        <!-- Stage / Slot Machine Display -->
-        <div class="lg:col-span-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 rounded-3xl shadow-2xl p-6 sm:p-10 text-white text-center relative overflow-hidden min-h-[360px] flex flex-col items-center justify-center border border-indigo-400/30">
-          <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.22),_transparent_55%)] pointer-events-none"></div>
+        <p class="text-sm text-indigo-200">মোট অংশগ্রহণকারী কুপন: <strong id="lottery-eligible-count" class="text-amber-400 text-lg">0</strong> টি</p>
 
-          <p class="text-xs uppercase tracking-[0.25em] text-amber-300 font-bold mb-3 relative z-10">★ Grand Monthly Lucky Draw ★</p>
+        <div class="bg-black/40 border-2 border-amber-400/60 rounded-3xl py-8 px-4 max-w-lg mx-auto">
+          <p id="draw-display-code" class="font-mono font-black text-4xl sm:text-5xl tracking-wider text-amber-400">----</p>
+          <p id="draw-display-sub" class="text-xs sm:text-sm text-indigo-200 mt-2">ড্র শুরু করতে নিচের বাটনে ক্লিক করুন</p>
+        </div>
 
-          <div class="relative z-10 bg-black/40 border-2 border-amber-400/80 rounded-3xl px-6 sm:px-10 py-6 my-2 min-w-[260px] sm:min-w-[360px] backdrop-blur-md shadow-inner">
-            <p id="draw-display-code" class="text-3xl sm:text-5xl font-black tracking-widest text-amber-300 font-mono">READY</p>
-            <p id="draw-display-sub" class="text-xs sm:text-sm text-indigo-200 mt-2">মাস নির্বাচন করে ড্র শুরু করুন!</p>
+        <button id="start-draw-btn" onclick="startLuckyDraw()" class="gold-glow px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-lg inline-flex items-center gap-2 transition transform active:scale-95">
+          <i data-lucide="trophy" class="w-6 h-6"></i>
+          <span>লাকি ড্র শুরু করুন</span>
+        </button>
+
+        <!-- Winner Reveal Box -->
+        <div id="winner-reveal-box" class="hidden max-w-xl mx-auto bg-white text-gray-900 rounded-3xl p-5 shadow-2xl space-y-3">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+            🏆 বিজয়ী পুরস্কার: <span id="win-prize-badge"></span>
           </div>
-
-          <!-- Winner Reveal Box -->
-          <div id="winner-reveal-box" class="hidden relative z-10 mt-6 w-full max-w-lg bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-amber-300/40 space-y-4 text-left">
-            <div class="flex items-center justify-between border-b border-white/15 pb-2.5">
-              <span class="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                <i data-lucide="crown" class="w-4 h-4"></i> বিজয়ী কুপন (Winner!)
-              </span>
-              <span id="win-prize-badge" class="text-[11px] font-bold bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full">Gift</span>
-            </div>
-            <div class="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <p class="text-[11px] text-indigo-200">কুপন ইস্যু সময়</p>
-                <p id="win-issue-dt" class="font-semibold text-white">—</p>
-              </div>
-              <div>
-                <p class="text-[11px] text-indigo-200">ড্র তারিখ</p>
-                <p id="win-draw-date" class="font-semibold text-white">—</p>
-              </div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <button onclick="directPrintWinnerSlip()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
-                <i data-lucide="zap" class="w-4 h-4"></i> Direct Print (ESC/POS)
-              </button>
-              <button onclick="printWinnerSlip()" class="py-2.5 px-3 rounded-xl bg-black hover:bg-gray-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
-                <i data-lucide="printer" class="w-4 h-4"></i> Browser Print (58/80mm)
-              </button>
-              <button onclick="downloadWinnerImage()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
-                <i data-lucide="download" class="w-4 h-4"></i> Winner JPEG
-              </button>
-              <button onclick="shareWinnerWhatsApp()" class="py-2.5 px-3 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
-                <i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp শেয়ার
-              </button>
-            </div>
+          <div class="text-xs text-gray-600 flex flex-wrap justify-center gap-4">
+            <span>ইস্যু সময়: <strong id="win-issue-dt"></strong></span>
+            <span>ড্র তারিখ: <strong id="win-draw-date"></strong></span>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2 pt-2">
+            <button onclick="directPrintWinner()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-4 h-4"></i> Direct Print
+            </button>
+            <button onclick="printWinnerSlip()" class="px-3.5 py-2 rounded-xl bg-black text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> Browser Print
+            </button>
+            <button onclick="downloadWinnerImage()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i> JPEG
+            </button>
+            <button onclick="shareWinnerWhatsApp()" class="px-3.5 py-2 rounded-xl bg-green-600 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- Past Winners History -->
-      <div class="bg-white rounded-3xl shadow-sm border border-gray-200 p-6">
-        <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-          <i data-lucide="award" class="w-5 h-5 text-amber-600"></i>
-          বিজয়ীদের ইতিহাস (Past Winners History)
+      <!-- Winners History -->
+      <div class="bg-white rounded-3xl shadow-sm border border-gray-200 p-5 space-y-4">
+        <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+          <i data-lucide="award" class="w-5 h-5 text-amber-500"></i>
+          বিগত বিজয়ীদের তালিকা
         </h3>
         <div class="overflow-x-auto rounded-2xl border border-gray-200">
           <table class="w-full text-left text-sm">
-            <thead class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+            <thead class="bg-gray-50 text-gray-700 font-bold border-b border-gray-200">
               <tr>
-                <th class="py-3 px-4 font-bold">মাস</th>
-                <th class="py-3 px-4 font-bold">বিজয়ী কোড</th>
-                <th class="py-3 px-4 font-bold">ইস্যু তারিখ ও সময়</th>
-                <th class="py-3 px-4 font-bold">উপহার</th>
-                <th class="py-3 px-4 font-bold">ড্র তারিখ</th>
-                <th class="py-3 px-4 font-bold text-center">অ্যাকশন</th>
+                <th class="py-3 px-4">মাস</th>
+                <th class="py-3 px-4">বিজয়ী কোড</th>
+                <th class="py-3 px-4">কুপন ইস্যু সময়</th>
+                <th class="py-3 px-4">পুরস্কার</th>
+                <th class="py-3 px-4">ড্র তারিখ</th>
+                <th class="py-3 px-4 text-center">অ্যাকশন</th>
               </tr>
             </thead>
-            <tbody id="winners-table-body" class="divide-y divide-gray-100 bg-white"></tbody>
+            <tbody id="winners-table-body" class="divide-y divide-gray-100"></tbody>
           </table>
-        </div>
-        <div id="winners-empty" class="hidden text-center py-8 text-gray-500 text-sm">
-          এখনো কোনো লটারি ড্র করা হয়নি।
+          <p id="winners-empty" class="text-center text-sm text-gray-400 py-8 hidden">এখনো কোনো লটারি ড্র হয়নি।</p>
         </div>
       </div>
     </section>
 
     <!-- ================= TAB 4: SETTINGS ================= -->
-    <section id="tab-settings" class="tab-panel hidden max-w-2xl mx-auto">
-      <div class="bg-white rounded-3xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
-        <div class="flex items-center gap-3 border-b border-gray-100 pb-4">
-          <div class="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
-            <i data-lucide="settings" class="w-6 h-6"></i>
+    <section id="tab-settings" class="tab-panel hidden">
+      <form id="settings-form" class="bg-white rounded-3xl shadow-sm border border-gray-200 p-6 sm:p-8 max-w-3xl mx-auto space-y-5">
+        <h2 class="text-xl font-extrabold text-gray-900 flex items-center gap-2">
+          <i data-lucide="settings" class="w-5 h-5 text-indigo-600"></i>
+          দোকান ও প্রিন্টার সেটিংস
+        </h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">দোকানের নাম (বাংলা/ইংরেজি)</label>
+            <input id="set-shop-name" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div>
-            <h2 class="text-xl font-bold text-gray-900">সেটিংস (Settings)</h2>
-            <p class="text-xs text-gray-500">দোকানের নাম, ঠিকানা, থার্মাল পেপার ও প্রিন্টার সেটিংস পরিবর্তন করুন।</p>
+            <label class="block text-xs font-bold text-gray-700 mb-1">স্লিপের সাব-টাইটেল</label>
+            <input id="set-subtitle" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-gray-700 mb-1">ঠিকানা (Address)</label>
+            <input id="set-address" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">ফোন নম্বর (Phone Number)</label>
+            <input id="set-phone" type="text" placeholder="যেমন: 9876543210" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">কুপন প্রিফিক্স (যেমন: SPN)</label>
+            <input id="set-prefix" type="text" maxlength="5" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-mono uppercase outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">ASCII দোকানের নাম (Direct ESC/POS)</label>
+            <input id="set-ascii-shop-name" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-mono outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">ASCII ঠিকানা (Direct ESC/POS)</label>
+            <input id="set-ascii-address" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-mono outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">ডিফল্ট পুরস্কার</label>
+            <input id="set-default-prize" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">পেপার সাইজ</label>
+            <select id="set-paper-width" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="58">58mm Thermal Roll</option>
+              <option value="80">80mm Thermal Roll</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-gray-700 mb-1">ফুটার মেসেজ</label>
+            <input id="set-footer-note" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
 
-        <form id="settings-form" class="space-y-4">
-          <div>
-            <label for="set-shop-name" class="block text-sm font-semibold text-gray-700 mb-1.5">দোকানের নাম (Shop Name - Bengali)</label>
-            <input id="set-shop-name" type="text" required class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
-          </div>
+        <div class="flex flex-wrap gap-5 pt-2 border-t border-gray-100">
+          <label class="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+            <input id="set-show-barcode" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" />
+            বারকোড দেখান
+          </label>
+          <label class="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+            <input id="set-auto-cut" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" />
+            অটো পেপার কাট (Auto-Cut GS V)
+          </label>
+          <label class="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+            <input id="set-auto-print" type="checkbox" class="w-4 h-4 accent-emerald-600 rounded" />
+            কুপন তৈরি হলেই অটো প্রিন্ট
+          </label>
+        </div>
 
-          <div>
-            <label for="set-subtitle" class="block text-sm font-semibold text-gray-700 mb-1.5">সাব-টাইটেল (Receipt Subtitle)</label>
-            <input id="set-subtitle" type="text" required class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
-          </div>
-
-          <div>
-            <label for="set-address" class="block text-sm font-semibold text-gray-700 mb-1.5">ঠিকানা (Address - Bengali)</label>
-            <input id="set-address" type="text" required class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
-          </div>
-
-          <div>
-            <label for="set-phone" class="block text-sm font-semibold text-gray-700 mb-1.5">ফোন নম্বর (Phone Number)</label>
-            <input id="set-phone" type="text" placeholder="যেমন: 9876543210" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono" />
-          </div>
-
-          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-            <p class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-              <i data-lucide="terminal" class="w-4 h-4 text-emerald-600"></i> ESC/POS Raw Thermal Text (ASCII)
-            </p>
-            <div>
-              <label for="set-ascii-shop-name" class="block text-xs font-semibold text-gray-700 mb-1">ASCII Shop Name (for USB/BLE Thermal Print)</label>
-              <input id="set-ascii-shop-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-emerald-500 outline-none font-mono text-sm" />
-            </div>
-            <div>
-              <label for="set-ascii-address" class="block text-xs font-semibold text-gray-700 mb-1">ASCII Address (for USB/BLE Thermal Print)</label>
-              <input id="set-ascii-address" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-emerald-500 outline-none font-mono text-sm" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="set-prefix" class="block text-sm font-semibold text-gray-700 mb-1.5">Coupon Prefix (2-5 letters)</label>
-              <input id="set-prefix" type="text" maxlength="5" required class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 outline-none uppercase font-bold" />
-            </div>
-            <div>
-              <label for="set-paper-width" class="block text-sm font-semibold text-gray-700 mb-1.5">থার্মাল পেপারের মাপ (Paper Width)</label>
-              <select id="set-paper-width" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 outline-none bg-white font-semibold">
-                <option value="58">58mm Thermal Printer (Small)</option>
-                <option value="80">80mm Thermal Printer (Standard)</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label for="set-default-prize" class="block text-sm font-semibold text-gray-700 mb-1.5">ডিফল্ট মাসিক পুরস্কার (Default Monthly Prize)</label>
-            <input id="set-default-prize" type="text" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
-          </div>
-
-          <div>
-            <label for="set-footer-note" class="block text-sm font-semibold text-gray-700 mb-1.5">রিসিপ্ট ফুটার নোট (Receipt Footer Note)</label>
-            <textarea id="set-footer-note" rows="2" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <label class="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer">
-              <input id="set-show-barcode" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" />
-              <span class="text-sm font-semibold text-gray-800">স্লিপে বারকোড দেখান (Barcode)</span>
-            </label>
-            <label class="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer">
-              <input id="set-auto-cut" type="checkbox" class="w-4 h-4 accent-amber-600 rounded" />
-              <span class="text-sm font-semibold text-gray-800">অটো পেপার কাট (Auto-Cut GS V)</span>
-            </label>
-            <label class="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer sm:col-span-2">
-              <input id="set-auto-print" type="checkbox" class="w-4 h-4 accent-emerald-600 rounded" />
-              <span class="text-sm font-semibold text-gray-800">কুপন তৈরি হলেই অটো-প্রিন্ট চালু রাখুন (Auto-Print)</span>
-            </label>
-          </div>
-
-          <div class="pt-2">
-            <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-md transition flex items-center justify-center gap-2">
-              <i data-lucide="save" class="w-4 h-4"></i> সেটিংস সেভ করুন (Save Settings)
-            </button>
-          </div>
-        </form>
-      </div>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition">
+          <i data-lucide="save" class="w-4 h-4"></i> সেটিংস সেভ করুন (Save Settings)
+        </button>
+      </form>
     </section>
+
   </main>
 
-  <!-- Dedicated Hidden Thermal Print Area (ONLY THIS PRINTS) -->
-  <div id="thermal-print-area" class="hidden print-58"></div>
-
-  <!-- Application Logic -->
+  <!-- Main Application Script -->
   <script>
-    // ================== STORAGE & DEFAULT SETTINGS ==================
-    const STORAGE_KEYS = {
-      coupons: 'spn_thermal_v1_coupons',
-      winners: 'spn_thermal_v1_winners',
-      settings: 'spn_thermal_v1_settings'
-    };
-
     const DEFAULT_SETTINGS = {
       shopName: 'Sp Enterprise & নাড়ুর সাইবারক্যাফে',
-      asciiShopName: 'SP ENTERPRISE & NARUR CYBERCAFE',
       subTitle: 'মাসিক লটারি কুপন',
       address: '৩ নং দুর্গানগর, বিপিন বিহারী স্কুলের কাছে, চাকদহ, নদিয়া - ৭৪১২২২',
-      asciiAddress: '3 No Durganagar, Near Bipin Bihari School, Chakdaha, Nadia - 741222',
       phone: '',
+      asciiShopName: 'SP ENTERPRISE & NARU CYBER',
+      asciiAddress: '3 No Durganagar, Chakdaha, 741222',
       prefix: 'SPN',
-      defaultPrize: 'আকর্ষণীয় উপহার (Surprise Gift)',
+      paperWidth: '58',
+      defaultPrize: 'আকর্ষণীয় গিফট হ্যাম্পার',
       footerNote: 'ধন্যবাদ! আবার আসবেন।',
-      paperWidth: '58', // '58' or '80'
       showBarcode: true,
       autoCut: false,
       autoPrint: false
     };
 
-    let settings = { ...DEFAULT_SETTINGS, ...loadJSON(STORAGE_KEYS.settings, {}) };
-    let coupons = loadJSON(STORAGE_KEYS.coupons, []);
-    let winners = loadJSON(STORAGE_KEYS.winners, []);
+    const STORAGE_KEYS = {
+      coupons: 'spn_thermal_coupons_v1',
+      winners: 'spn_thermal_winners_v1',
+      settings: 'spn_thermal_settings_v1'
+    };
+
+    let coupons = [];
+    let winners = [];
+    let settings = { ...DEFAULT_SETTINGS };
     let currentTicket = null;
     let currentWinner = null;
     let isDrawing = false;
 
-    // ================== ESC/POS PRINTER CONNECTION STATE ==================
     const printerState = {
       mode: null, // 'usb' | 'ble' | null
-      name: '',
-      usbDevice: null,
-      usbEndpoint: null,
-      bleDevice: null,
-      bleCharacteristic: null
+      device: null,
+      endpointOut: null,
+      characteristic: null,
+      name: ''
     };
 
     const BLE_PRINTER_SERVICES = [
       '000018f0-0000-1000-8000-00805f9b34fb',
-      '0000ff00-0000-1000-8000-00805f9b34fb',
       '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-      'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-      '0000fee7-0000-1000-8000-00805f9b34fb',
-      '0000ffe0-0000-1000-8000-00805f9b34fb'
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
     ];
 
     function loadJSON(key, fallback) {
@@ -734,113 +594,16 @@
         localStorage.setItem(STORAGE_KEYS.winners, JSON.stringify(winners));
         localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
       } catch (e) {
-        showToast('ডাটা সেভ করতে সমস্যা হয়েছে।', 'error');
+        console.warn('localStorage save error:', e);
       }
     }
 
     function updateLiveClock() {
       const now = new Date();
-      const dateEl = document.getElementById('live-date');
-      const timeEl = document.getElementById('live-time');
-      if (dateEl) {
-        dateEl.textContent = now.toLocaleDateString('en-GB', {
-          weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
-        });
+      const el = document.getElementById('live-clock');
+      if (el) {
+        el.textContent = `${now.toLocaleDateString('en-GB')}  |  ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}`;
       }
-      if (timeEl) {
-        timeEl.textContent = now.toLocaleTimeString('en-US', {
-          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
-        });
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      updateLiveClock();
-      setInterval(updateLiveClock, 1000);
-
-      applySettingsToUI();
-      populateMonthSelectors();
-      updateHomeStats();
-      renderRecentCoupons();
-      renderCouponsTable();
-      renderWinnersTable();
-      updateLotteryStats();
-
-      // If coupons exist, show the latest one in the preview immediately
-      if (coupons.length > 0) {
-        displayTicketPreview(coupons[0], false);
-      }
-
-      lucide.createIcons();
-    });
-
-    // Keyboard shortcut: Enter or Space on Generate tab creates a new coupon
-    document.addEventListener('keydown', (e) => {
-      const tag = (e.target.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return;
-      const genTabActive = !document.getElementById('tab-generate').classList.contains('hidden');
-      const modalOpen = !document.getElementById('confirm-modal').classList.contains('hidden');
-      if (genTabActive && !modalOpen && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault();
-        generateInstantCoupon();
-      }
-    });
-
-    // ================== UI HELPERS ==================
-    function showToast(message, type = 'success') {
-      const toast = document.getElementById('toast');
-      const icon = document.getElementById('toast-icon');
-      document.getElementById('toast-message').textContent = message;
-      icon.setAttribute('data-lucide', type === 'error' ? 'alert-circle' : 'check-circle');
-      icon.className = `w-5 h-5 shrink-0 ${type === 'error' ? 'text-rose-400' : 'text-emerald-400'}`;
-      lucide.createIcons();
-
-      toast.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
-    }
-
-    function showConfirm(title, text, onConfirm) {
-      const modal = document.getElementById('confirm-modal');
-      document.getElementById('confirm-title').textContent = title;
-      document.getElementById('confirm-text').textContent = text;
-      modal.classList.remove('hidden');
-
-      const cancelBtn = document.getElementById('confirm-cancel-btn');
-      const okBtn = document.getElementById('confirm-ok-btn');
-
-      const cleanup = () => {
-        modal.classList.add('hidden');
-        okBtn.onclick = null;
-        cancelBtn.onclick = null;
-      };
-      cancelBtn.onclick = cleanup;
-      okBtn.onclick = () => { cleanup(); onConfirm(); };
-    }
-
-    function switchTab(tabId) {
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
-
-      document.querySelectorAll('.nav-tab').forEach(btn => {
-        if (btn.dataset.tab === tabId) {
-          btn.className = 'nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-amber-400 text-slate-950 shadow';
-        } else {
-          btn.className = 'nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition text-indigo-100 hover:bg-white/10';
-        }
-      });
-
-      if (tabId === 'list') {
-        populateMonthSelectors();
-        renderCouponsTable();
-      } else if (tabId === 'lottery') {
-        populateMonthSelectors();
-        updateLotteryStats();
-      } else if (tabId === 'generate') {
-        updateHomeStats();
-        renderRecentCoupons();
-      }
-      lucide.createIcons();
     }
 
     function getTodayISO() {
@@ -852,59 +615,61 @@
       return getTodayISO().slice(0, 7);
     }
 
-    function formatMonthLabel(ym) {
-      if (!ym || ym === 'ALL') return 'সব মাস (All Months)';
-      const [y, m] = ym.split('-');
-      const d = new Date(Number(y), Number(m) - 1, 1);
-      return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    function formatMonthLabel(monthKey) {
+      const [y, m] = (monthKey || getCurrentMonthKey()).split('-');
+      const months = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+      return `${months[parseInt(m, 10) - 1] || m} ${y}`;
     }
 
-    function setPaperSize(size) {
-      settings.paperWidth = size === '80' ? '80' : '58';
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      const msg = document.getElementById('toast-message');
+      msg.textContent = message;
+      icon.className = type === 'error' ? 'w-5 h-5 text-rose-400 shrink-0' : 'w-5 h-5 text-emerald-400 shrink-0';
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    function showConfirm(title, text, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-text').textContent = text;
+      modal.classList.remove('hidden');
+      const okBtn = document.getElementById('confirm-ok-btn');
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+      const cleanup = () => modal.classList.add('hidden');
+      okBtn.onclick = () => { cleanup(); onConfirm(); };
+      cancelBtn.onclick = cleanup;
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-amber-400 text-slate-950 shadow';
+        } else {
+          btn.className = 'nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition text-indigo-100 hover:bg-white/10';
+        }
+      });
+      lucide.createIcons();
+    }
+
+    function setPaperWidth(width) {
+      settings.paperWidth = width === '80' ? '80' : '58';
       saveData();
-      applyPaperSizeUI();
+      if (window.cloudAPI) window.cloudAPI.saveSettings(settings);
+      applySettingsToUI();
       if (currentTicket) displayTicketPreview(currentTicket, false);
-      showToast(`থার্মাল পেপার সাইজ: ${settings.paperWidth}mm`);
     }
 
-    function toggleAutoPrint(enabled) {
-      settings.autoPrint = !!enabled;
+    function toggleAutoPrint(checked) {
+      settings.autoPrint = checked;
+      document.getElementById('set-auto-print').checked = checked;
       saveData();
-      document.getElementById('set-auto-print').checked = settings.autoPrint;
-      document.getElementById('quick-autoprint').checked = settings.autoPrint;
-      const barAuto = document.getElementById('bar-autoprint');
-      if (barAuto) barAuto.checked = settings.autoPrint;
-      showToast(settings.autoPrint ? 'অটো ডাইরেক্ট প্রিন্ট চালু করা হয়েছে' : 'অটো প্রিন্ট বন্ধ করা হয়েছে');
-    }
-
-    function applyPaperSizeUI() {
-      const is80 = settings.paperWidth === '80';
-      document.getElementById('btn-size-58').className = !is80
-        ? 'py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-white'
-        : 'py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:bg-gray-100';
-      document.getElementById('btn-size-80').className = is80
-        ? 'py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-white'
-        : 'py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:bg-gray-100';
-
-      const bar58 = document.getElementById('bar-size-58');
-      const bar80 = document.getElementById('bar-size-80');
-      if (bar58 && bar80) {
-        bar58.className = !is80
-          ? 'px-3 py-1 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950'
-          : 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
-        bar80.className = is80
-          ? 'px-3 py-1 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950'
-          : 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
-      }
-
-      document.getElementById('preview-size-label').textContent = `${settings.paperWidth}mm`;
-      const previewEl = document.getElementById('live-thermal-receipt');
-      previewEl.classList.remove('size-58', 'size-80');
-      previewEl.classList.add(is80 ? 'size-80' : 'size-58');
-
-      // Update dynamic @page rule
-      document.getElementById('dynamic-page-style').textContent =
-        `@page { size: ${settings.paperWidth}mm auto; margin: 0; }`;
+      if (window.cloudAPI) window.cloudAPI.saveSettings(settings);
     }
 
     function applySettingsToUI() {
@@ -914,140 +679,83 @@
       document.getElementById('set-subtitle').value = settings.subTitle;
       document.getElementById('set-address').value = settings.address;
       document.getElementById('set-phone').value = settings.phone || '';
-      document.getElementById('set-ascii-shop-name').value = settings.asciiShopName || DEFAULT_SETTINGS.asciiShopName;
-      document.getElementById('set-ascii-address').value = settings.asciiAddress || DEFAULT_SETTINGS.asciiAddress;
+      document.getElementById('set-ascii-shop-name').value = settings.asciiShopName;
+      document.getElementById('set-ascii-address').value = settings.asciiAddress;
       document.getElementById('set-prefix').value = settings.prefix;
       document.getElementById('set-paper-width').value = settings.paperWidth;
       document.getElementById('set-default-prize').value = settings.defaultPrize;
       document.getElementById('set-footer-note').value = settings.footerNote;
       document.getElementById('set-show-barcode').checked = !!settings.showBarcode;
-      document.getElementById('set-auto-cut').checked = settings.autoCut !== false;
+      document.getElementById('set-auto-cut').checked = !!settings.autoCut;
       document.getElementById('set-auto-print').checked = !!settings.autoPrint;
-      document.getElementById('quick-autoprint').checked = !!settings.autoPrint;
-      const barAuto = document.getElementById('bar-autoprint');
-      if (barAuto) barAuto.checked = !!settings.autoPrint;
+      document.getElementById('quick-auto-print').checked = !!settings.autoPrint;
 
-      const lotPrize = document.getElementById('lottery-prize');
-      if (lotPrize && !lotPrize.value) lotPrize.value = settings.defaultPrize;
+      const is80 = settings.paperWidth === '80';
+      const previewPaper = document.getElementById('live-thermal-receipt');
+      previewPaper.classList.remove('size-58', 'size-80');
+      previewPaper.classList.add(is80 ? 'size-80' : 'size-58');
 
-      applyPaperSizeUI();
-      updatePrinterStatusUI();
+      document.getElementById('quick-58-btn').className = !is80
+        ? 'px-3 py-1 rounded-lg font-bold transition bg-amber-400 text-slate-950'
+        : 'px-3 py-1 rounded-lg font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700';
+      document.getElementById('quick-80-btn').className = is80
+        ? 'px-3 py-1 rounded-lg font-bold transition bg-amber-400 text-slate-950'
+        : 'px-3 py-1 rounded-lg font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700';
     }
 
-    // ================== ESC/POS COMMAND BUILDER (PURE JS Uint8Array) ==================
-    function sanitizeASCII(str) {
-      return String(str || '')
-        .replace(/[^\x20-\x7E]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
-    function buildESCPOSReceipt({ code, dateDisplay, timeDisplay, isWinner = false, prize = '', drawDate = '', isTest = false }) {
-      const encoder = new TextEncoder();
-      const bytes = [];
-      const push = (...arr) => bytes.push(...arr);
-      const text = (str) => push(...encoder.encode(str));
-      const line = (str = '') => { text(sanitizeASCII(str) + '\n'); };
-
-      const cols = settings.paperWidth === '80' ? 48 : 32;
-      const divider = '-'.repeat(cols);
-
-      // ESC @ - Initialize printer
-      push(0x1B, 0x40);
-
-      // Center align & Bold Shop Name
-      push(0x1B, 0x61, 0x01); // Align Center
-      push(0x1B, 0x45, 0x01); // Bold ON
-      line(settings.asciiShopName || DEFAULT_SETTINGS.asciiShopName);
-      push(0x1B, 0x45, 0x00); // Bold OFF
-
-      // Address
-      line(settings.asciiAddress || DEFAULT_SETTINGS.asciiAddress);
-      if (settings.phone) {
-        line(`Ph: ${settings.phone}`);
-      }
-      line(divider);
-
-      // Prize & Footer
-      const cleanPrize = sanitizeASCII(prize || settings.defaultPrize);
-      if (cleanPrize) {
-        push(0x1B, 0x45, 0x01);
-        line(`Prize: ${cleanPrize}`);
-        push(0x1B, 0x45, 0x00);
-      }
-      if (isWinner) {
-        line('Congrats! Claim gift at shop.');
-      } else {
-        line('Keep slip for monthly draw.');
-      }
-      line(divider);
-      line('Thank You! Visit Again.');
-
-      // Optional auto-cut with zero extra feed
-      if (settings.autoCut !== false) {
-        push(0x1D, 0x56, 0x42, 0x00); // GS V 66 0
-      }
-
-      return new Uint8Array(bytes);
-    }
-
-    // ================== WebUSB & Web Bluetooth HANDLERS ==================
+    // ================== ESC/POS DIRECT PRINT ==================
     function updatePrinterStatusUI() {
       const dot = document.getElementById('printer-status-dot');
-      const statusText = document.getElementById('printer-status-text');
-      const devName = document.getElementById('printer-device-name');
-      const testBtn = document.getElementById('btn-test-print');
+      const text = document.getElementById('printer-status-text');
+      const nameBadge = document.getElementById('printer-device-name');
       const discBtn = document.getElementById('btn-disconnect-printer');
-      if (!dot) return;
-
       if (printerState.mode) {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
-        statusText.textContent = printerState.mode === 'usb' ? 'কানেক্টেড (WebUSB)' : 'কানেক্টেড (Bluetooth)';
-        devName.textContent = printerState.name || 'Thermal Printer';
-        devName.classList.remove('hidden');
-        testBtn.classList.remove('hidden');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        text.textContent = printerState.mode === 'usb' ? 'কানেক্টেড (USB ESC/POS)' : 'কানেক্টেড (Bluetooth)';
+        nameBadge.textContent = printerState.name || 'Thermal Printer';
+        nameBadge.classList.remove('hidden');
         discBtn.classList.remove('hidden');
       } else {
         dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
-        statusText.textContent = 'ডিসকানেক্টেড (Disconnected)';
-        devName.classList.add('hidden');
-        testBtn.classList.add('hidden');
+        text.textContent = 'ডিসকানেক্টেড (Disconnected)';
+        nameBadge.classList.add('hidden');
         discBtn.classList.add('hidden');
       }
     }
 
-    async function connectWebUSB() {
+    async function connectUSBPrinter() {
       if (!navigator.usb) {
-        showToast('এই ব্রাউজারে WebUSB সাপোর্ট নেই। Chrome বা Edge ব্যবহার করুন।', 'error');
+        showToast('এই ব্রাউজার WebUSB সাপোর্ট করে না। Chrome/Edge ব্যবহার করুন।', 'error');
         return;
       }
       try {
         const device = await navigator.usb.requestDevice({ filters: [] });
         await device.open();
-        if (device.configuration === null) {
-          await device.selectConfiguration(1);
+        if (!device.configuration) await device.selectConfiguration(1);
+        let iface = null, epOut = null;
+        for (const intf of device.configuration.interfaces) {
+          for (const alt of intf.alternates) {
+            const ep = alt.endpoints.find(e => e.direction === 'out');
+            if (ep) { iface = intf.interfaceNumber; epOut = ep.endpointNumber; break; }
+          }
+          if (epOut !== null) break;
         }
-        const iface = device.configuration.interfaces[0];
-        await device.claimInterface(iface.interfaceNumber);
-        const outEndpoint = iface.alternate.endpoints.find(ep => ep.direction === 'out');
-        if (!outEndpoint) {
-          throw new Error('OUT endpoint খুঁজে পাওয়া যায়নি।');
-        }
+        if (epOut === null) throw new Error('No OUT endpoint found');
+        await device.claimInterface(iface);
         printerState.mode = 'usb';
-        printerState.usbDevice = device;
-        printerState.usbEndpoint = outEndpoint.endpointNumber;
+        printerState.device = device;
+        printerState.endpointOut = epOut;
         printerState.name = device.productName || 'USB Thermal Printer';
         updatePrinterStatusUI();
-        showToast(`USB প্রিন্টার কানেক্টেড: ${printerState.name}`);
-      } catch (err) {
-        console.error('WebUSB Error:', err);
-        showToast('USB কানেক্ট ব্যর্থ: ' + (err.message || err), 'error');
+        showToast('USB প্রিন্টার কানেক্ট হয়েছে!');
+      } catch (e) {
+        showToast('USB প্রিন্টার কানেক্ট বাতিল বা ব্যর্থ হয়েছে।', 'error');
       }
     }
 
-    async function connectWebBluetooth() {
+    async function connectBLEPrinter() {
       if (!navigator.bluetooth) {
-        showToast('এই ব্রাউজারে Web Bluetooth সাপোর্ট নেই। Chrome বা Edge ব্যবহার করুন।', 'error');
+        showToast('এই ব্রাউজার Web Bluetooth সাপোর্ট করে না।', 'error');
         return;
       }
       try {
@@ -1056,349 +764,257 @@
           optionalServices: BLE_PRINTER_SERVICES
         });
         const server = await device.gatt.connect();
-        let writableChar = null;
-
-        for (const uuid of BLE_PRINTER_SERVICES) {
+        let foundChar = null;
+        for (const svcUuid of BLE_PRINTER_SERVICES) {
           try {
-            const service = await server.getPrimaryService(uuid);
-            const chars = await service.getCharacteristics();
-            const found = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
-            if (found) {
-              writableChar = found;
-              break;
-            }
-          } catch (_) {
-            // Try next known thermal printer UUID
-          }
+            const svc = await server.getPrimaryService(svcUuid);
+            const chars = await svc.getCharacteristics();
+            foundChar = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+            if (foundChar) break;
+          } catch (_) {}
         }
-
-        if (!writableChar) {
-          const allServices = await server.getPrimaryServices();
-          for (const service of allServices) {
-            const chars = await service.getCharacteristics();
-            const found = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
-            if (found) {
-              writableChar = found;
-              break;
-            }
-          }
-        }
-
-        if (!writableChar) {
-          throw new Error('রাইটেবল Bluetooth ক্যারেক্টারিস্টিক পাওয়া যায়নি।');
-        }
-
-        device.addEventListener('gattserverdisconnected', () => {
-          printerState.mode = null;
-          printerState.bleDevice = null;
-          printerState.bleCharacteristic = null;
-          updatePrinterStatusUI();
-          showToast('Bluetooth প্রিন্টার ডিসকানেক্ট হয়ে গেছে।', 'error');
-        });
-
+        if (!foundChar) throw new Error('Writable characteristic not found');
         printerState.mode = 'ble';
-        printerState.bleDevice = device;
-        printerState.bleCharacteristic = writableChar;
-        printerState.name = device.name || 'BLE Thermal Printer';
+        printerState.device = device;
+        printerState.characteristic = foundChar;
+        printerState.name = device.name || 'BT Thermal Printer';
         updatePrinterStatusUI();
-        showToast(`Bluetooth প্রিন্টার কানেক্টেড: ${printerState.name}`);
-      } catch (err) {
-        console.error('Web Bluetooth Error:', err);
-        showToast('Bluetooth কানেক্ট ব্যর্থ: ' + (err.message || err), 'error');
+        showToast('ব্লুটুথ প্রিন্টার কানেক্ট হয়েছে!');
+      } catch (e) {
+        showToast('ব্লুটুথ প্রিন্টার কানেক্ট ব্যর্থ হয়েছে।', 'error');
       }
     }
 
     async function disconnectPrinter() {
       try {
-        if (printerState.mode === 'usb' && printerState.usbDevice) {
-          await printerState.usbDevice.close();
-        } else if (printerState.mode === 'ble' && printerState.bleDevice && printerState.bleDevice.gatt.connected) {
-          printerState.bleDevice.gatt.disconnect();
-        }
-      } catch (e) {
-        console.warn(e);
-      }
+        if (printerState.mode === 'usb' && printerState.device) await printerState.device.close();
+        if (printerState.mode === 'ble' && printerState.device && printerState.device.gatt.connected) printerState.device.gatt.disconnect();
+      } catch (_) {}
       printerState.mode = null;
+      printerState.device = null;
+      printerState.endpointOut = null;
+      printerState.characteristic = null;
       printerState.name = '';
-      printerState.usbDevice = null;
-      printerState.usbEndpoint = null;
-      printerState.bleDevice = null;
-      printerState.bleCharacteristic = null;
       updatePrinterStatusUI();
       showToast('প্রিন্টার ডিসকানেক্ট করা হয়েছে।');
     }
 
-    async function sendRawESCPOS(data) {
-      if (printerState.mode === 'usb' && printerState.usbDevice) {
-        await printerState.usbDevice.transferOut(printerState.usbEndpoint, data);
-        return true;
+    function buildESCPOSReceipt(payload) {
+      const { code, dateDisplay, timeDisplay, isWinner = false } = payload;
+      const cols = settings.paperWidth === '80' ? 48 : 32;
+      const line = '-'.repeat(cols) + '\n';
+      const encoder = new TextEncoder();
+      const chunks = [];
+      const push = (...bytes) => chunks.push(new Uint8Array(bytes));
+      const text = (str) => chunks.push(encoder.encode(str));
+
+      push(0x1B, 0x40); // Init
+      push(0x1B, 0x61, 0x01); // Center
+      push(0x1B, 0x45, 0x01); // Bold on
+      text((settings.asciiShopName || 'SP ENTERPRISE') + '\n');
+      push(0x1B, 0x45, 0x00); // Bold off
+      text((settings.asciiAddress || 'Chakdaha, 741222') + '\n');
+      if (settings.phone) text(`Ph: ${settings.phone}\n`);
+      text(line);
+      text((isWinner ? '** LUCKY DRAW WINNER **' : 'LUCKY DRAW COUPON') + '\n');
+      push(0x1D, 0x21, 0x11); // Double size
+      push(0x1B, 0x45, 0x01);
+      text(code + '\n');
+      push(0x1D, 0x21, 0x00);
+      push(0x1B, 0x45, 0x00);
+      if (settings.showBarcode) {
+        const clean = code.replace(/[^A-Z0-9-]/gi, '').toUpperCase();
+        push(0x1D, 0x68, 45); // Height
+        push(0x1D, 0x77, 2);  // Width
+        push(0x1D, 0x6B, 4);  // CODE39
+        text(clean);
+        push(0x00);
       }
-      if (printerState.mode === 'ble' && printerState.bleCharacteristic) {
+      text(`${dateDisplay} | ${timeDisplay}\n`);
+      text(line);
+      text('Keep slip for monthly draw!\n');
+      if (settings.autoCut) {
+        push(0x1B, 0x64, 0x02);
+        push(0x1D, 0x56, 0x42, 0x00);
+      }
+
+      const total = chunks.reduce((s, c) => s + c.length, 0);
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) { out.set(c, off); off += c.length; }
+      return out;
+    }
+
+    async function sendRawBytes(data) {
+      if (printerState.mode === 'usb') {
+        await printerState.device.transferOut(printerState.endpointOut, data);
+      } else if (printerState.mode === 'ble') {
         const chunkSize = 100;
         for (let i = 0; i < data.length; i += chunkSize) {
-          const chunk = data.slice(i, i + chunkSize);
-          if (printerState.bleCharacteristic.properties.writeWithoutResponse) {
-            await printerState.bleCharacteristic.writeValueWithoutResponse(chunk);
+          const slice = data.slice(i, i + chunkSize);
+          if (printerState.characteristic.properties.writeWithoutResponse) {
+            await printerState.characteristic.writeValueWithoutResponse(slice);
           } else {
-            await printerState.bleCharacteristic.writeValue(chunk);
+            await printerState.characteristic.writeValue(slice);
           }
-          await new Promise(res => setTimeout(res, 20));
         }
-        return true;
       }
-      return false;
     }
 
     async function directPrintPayload(payload) {
       if (!printerState.mode) {
-        showToast('প্রিন্টার কানেক্ট নেই — Browser Print ব্যবহার করা হচ্ছে।', 'error');
-        executeThermalPrint(payload);
+        showToast('আগে USB বা ব্লুটুথ প্রিন্টার কানেক্ট করুন, অথবা Browser Print ব্যবহার করুন।', 'error');
         return;
       }
       try {
-        const raw = buildESCPOSReceipt(payload);
-        await sendRawESCPOS(raw);
-        showToast('ESC/POS ডাইরেক্ট প্রিন্ট সফল!');
-      } catch (err) {
-        console.error('ESC/POS Print Error:', err);
-        showToast('ডাইরেক্ট প্রিন্ট ব্যর্থ! Browser Print চেষ্টা করুন।', 'error');
+        await sendRawBytes(buildESCPOSReceipt(payload));
+        showToast('Direct ESC/POS প্রিন্ট পাঠানো হয়েছে!');
+      } catch (e) {
+        showToast('প্রিন্ট করতে সমস্যা হয়েছে: ' + e.message, 'error');
       }
     }
 
-    async function runTestPrint() {
-      const now = new Date();
-      await directPrintPayload({
-        code: 'TEST-OK',
-        dateDisplay: now.toLocaleDateString('en-GB'),
-        timeDisplay: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
-        isTest: true
-      });
-    }
-
-    function directPrintCurrentTicket() {
-      if (!currentTicket) return;
-      directPrintPayload(currentTicket);
-    }
-
-    function directPrintById(id) {
-      const found = coupons.find(c => c.id === id);
-      if (!found) return;
-      displayTicketPreview(found, false);
-      directPrintPayload(found);
-    }
-
-    function directPrintWinnerSlip() {
+    function directPrintCurrent() { if (currentTicket) directPrintPayload(currentTicket); }
+    function directPrintById(id) { const c = coupons.find(x => x.id === id); if (c) directPrintPayload(c); }
+    function directPrintWinner() {
       if (!currentWinner) return;
-      directPrintPayload({
-        code: currentWinner.code,
-        dateDisplay: currentWinner.issueDate,
-        timeDisplay: currentWinner.issueTime,
-        isWinner: true,
-        prize: currentWinner.prize,
-        drawDate: currentWinner.drawDate
-      });
+      directPrintPayload({ code: currentWinner.code, dateDisplay: currentWinner.issueDate, timeDisplay: currentWinner.issueTime, isWinner: true });
     }
-
     function directReprintWinner(id) {
-      const found = winners.find(w => w.id === id);
-      if (!found) return;
-      currentWinner = found;
-      directPrintWinnerSlip();
+      const w = winners.find(x => x.id === id);
+      if (w) directPrintPayload({ code: w.code, dateDisplay: w.issueDate, timeDisplay: w.issueTime, isWinner: true });
+    }
+    function testDirectPrint() {
+      directPrintPayload({ code: 'SPN-TEST-0001', dateDisplay: new Date().toLocaleDateString('en-GB'), timeDisplay: 'TEST' });
     }
 
-    function applyPaperSizeUI() {
-      const is80 = settings.paperWidth === '80';
-      document.getElementById('btn-size-58').className = !is80
-        ? 'py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-white'
-        : 'py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:bg-gray-100';
-      document.getElementById('btn-size-80').className = is80
-        ? 'py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-white'
-        : 'py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:bg-gray-100';
-
-      document.getElementById('preview-size-label').textContent = `${settings.paperWidth}mm`;
-      const previewEl = document.getElementById('live-thermal-receipt');
-      previewEl.classList.remove('size-58', 'size-80');
-      previewEl.classList.add(is80 ? 'size-80' : 'size-58');
-
-      // Update dynamic @page rule
-      document.getElementById('dynamic-page-style').textContent =
-        `@page { size: ${settings.paperWidth}mm auto; margin: 0; }`;
-    }
-
-    function applySettingsToUI() {
-      document.getElementById('header-shop-name').textContent = settings.shopName;
-      document.getElementById('header-shop-address').querySelector('span').textContent = settings.address;
-      document.getElementById('set-shop-name').value = settings.shopName;
-      document.getElementById('set-subtitle').value = settings.subTitle;
-      document.getElementById('set-address').value = settings.address;
-      document.getElementById('set-prefix').value = settings.prefix;
-      document.getElementById('set-paper-width').value = settings.paperWidth;
-      document.getElementById('set-default-prize').value = settings.defaultPrize;
-      document.getElementById('set-footer-note').value = settings.footerNote;
-      document.getElementById('set-show-barcode').checked = !!settings.showBarcode;
-      document.getElementById('set-auto-print').checked = !!settings.autoPrint;
-      document.getElementById('quick-autoprint').checked = !!settings.autoPrint;
-
-      const lotPrize = document.getElementById('lottery-prize');
-      if (lotPrize && !lotPrize.value) lotPrize.value = settings.defaultPrize;
-
-      applyPaperSizeUI();
-    }
-
-    // ================== SVG CODE-128 STYLE BARCODE GENERATOR ==================
-    function generateBarcodeSVG(text, widthPx = 180, heightPx = 38) {
-      // Deterministic black & white bar pattern derived from text
-      const bars = [2, 1, 1, 2, 1, 1]; // Start guard
-      for (let i = 0; i < text.length; i++) {
-        const code = text.charCodeAt(i);
-        bars.push((code % 3) + 1);
-        bars.push(((code >> 1) % 2) + 1);
-        bars.push(((code >> 2) % 3) + 1);
-        bars.push(((code >> 3) % 2) + 1);
+    // ================== BARCODE & THERMAL HTML ==================
+    function buildBarcodeSVG(code) {
+      const bars = [2, 1, 1, 2, 1, 1];
+      for (let i = 0; i < code.length; i++) {
+        const ch = code.charCodeAt(i);
+        bars.push((ch % 3) + 1, ((ch >> 1) % 2) + 1, ((ch >> 2) % 3) + 1, ((ch >> 3) % 2) + 1);
       }
-      bars.push(2, 1, 2, 1, 2); // Stop guard
-
-      const totalUnits = bars.reduce((a, b) => a + b, 0);
-      const unitW = widthPx / totalUnits;
+      bars.push(2, 1, 2, 1, 2);
+      const totalU = bars.reduce((a, b) => a + b, 0);
       let x = 0;
-      let rects = '';
-
-      bars.forEach((w, idx) => {
-        const rectW = w * unitW;
-        if (idx % 2 === 0) {
-          rects += `<rect x="${x.toFixed(2)}" y="0" width="${rectW.toFixed(2)}" height="${heightPx}" fill="#000000" />`;
-        }
-        x += rectW;
-      });
-
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${widthPx} ${heightPx}" width="100%" height="${heightPx}" style="display:block;margin:6px auto 2px;max-width:${widthPx}px;" shape-rendering="crispEdges">${rects}</svg>`;
+      const rects = bars.map((w, idx) => {
+        const rect = idx % 2 === 0 ? `<rect x="${x}" y="0" width="${w}" height="28" fill="#000000"/>` : '';
+        x += w;
+        return rect;
+      }).join('');
+      return `<svg viewBox="0 0 ${totalU} 28" style="width:88%;height:26px;margin:2px auto;display:block;">${rects}</svg>`;
     }
 
-    // ================== THERMAL RECEIPT HTML BUILDER ==================
-    function buildThermalHTML({ code, dateDisplay, timeDisplay, isWinner = false, prize = '', drawDate = '' }) {
+    function buildThermalHTML(payload) {
+      const { code, dateDisplay, timeDisplay, isWinner = false, prize = '', drawDate = '' } = payload;
       const is80 = settings.paperWidth === '80';
-      const titleSize = is80 ? '15px' : '13px';
-      const addrSize = is80 ? '10.5px' : '9px';
-      const codeSize = is80 ? '24px' : '18px';
-      const bodySize = is80 ? '11px' : '9.5px';
-      const barcodeW = is80 ? 220 : 165;
-      const barcodeH = is80 ? 42 : 34;
-
-      const barcodeHTML = settings.showBarcode
-        ? `${generateBarcodeSVG(code, barcodeW, barcodeH)}`
-        : '';
-
+      const titleSize = is80 ? '16px' : '13px';
+      const addrSize = is80 ? '10px' : '8.5px';
+      const bodySize = is80 ? '11.5px' : '9.5px';
+      const codeSize = is80 ? '20px' : '16px';
+      const barcodeHTML = settings.showBarcode ? buildBarcodeSVG(code) : '';
       const prizeText = prize || settings.defaultPrize;
 
       return `
-        <div style="text-align:center;color:#000000;line-height:1.15;margin:0;padding:0;">
-          <div style="font-size:${titleSize};font-weight:800;">${escapeHTML(settings.shopName)}</div>
-          <div style="font-size:${addrSize};margin-top:1px;">${escapeHTML(settings.address)}</div>
-          ${settings.phone ? `<div style="font-size:${addrSize};font-weight:700;margin-top:1px;">Ph: ${escapeHTML(settings.phone)}</div>` : ''}
+        <div style="text-align:center;line-height:1.25;">
+          <div style="font-size:${titleSize};font-weight:900;">${escapeHTML(settings.shopName)}</div>
+          <div style="font-size:${addrSize};margin-top:2px;">${escapeHTML(settings.address)}</div>
+          ${settings.phone ? `<div style="font-size:${addrSize};font-weight:700;margin-top:1px;">ফোন: ${escapeHTML(settings.phone)}</div>` : ''}
           <div class="thermal-dashed"></div>
-          <div style="font-size:${is80 ? '11px' : '9.5px'};font-weight:800;letter-spacing:0.5px;">
-            ${isWinner ? '★ LUCKY DRAW WINNER ★' : '★ LUCKY DRAW COUPON ★'}
-          </div>
           <div style="font-size:${addrSize};font-weight:700;">
             ${isWinner ? 'মাসিক লটারি বিজয়ী স্লিপ' : escapeHTML(settings.subTitle || 'মাসিক লটারি কুপন')}
           </div>
-          <div class="thermal-code-box" style="font-size:${codeSize};">
-            ${escapeHTML(code)}
-          </div>
+          <div class="thermal-code-box" style="font-size:${codeSize};">${escapeHTML(code)}</div>
           ${barcodeHTML}
-          <div style="font-size:${bodySize};font-weight:700;margin-top:2px;">
-            ${escapeHTML(dateDisplay)} | ${escapeHTML(timeDisplay)}
-          </div>
+          <div style="font-size:${bodySize};font-weight:700;margin-top:2px;">${escapeHTML(dateDisplay)} | ${escapeHTML(timeDisplay)}</div>
           ${isWinner ? `<div style="font-size:${bodySize};font-weight:700;margin-top:1px;">ড্র তারিখ: ${escapeHTML(drawDate)}</div>` : ''}
           <div class="thermal-dashed"></div>
-          <div style="font-size:${bodySize};font-weight:700;">
-            পুরস্কার: ${escapeHTML(prizeText)}
-          </div>
+          <div style="font-size:${bodySize};font-weight:700;">পুরস্কার: ${escapeHTML(prizeText)}</div>
           <div style="font-size:${addrSize};margin-top:2px;line-height:1.2;">
             ${isWinner
               ? 'অভিনন্দন! এই স্লিপটি দোকানে দেখিয়ে আপনার পুরস্কার সংগ্রহ করুন।'
               : 'স্লিপটি যত্ন করে রাখুন। মাসের শেষে লটারির মাধ্যমে পুরস্কার দেওয়া হবে।'}
           </div>
           <div class="thermal-dashed"></div>
-          <div style="font-size:${addrSize};font-weight:700;margin:0;padding:0;">
-            ${escapeHTML(settings.footerNote || 'ধন্যবাদ! আবার আসবেন।')}
-          </div>
+          <div style="font-size:${addrSize};font-weight:700;margin:0;padding:0;">${escapeHTML(settings.footerNote || 'ধন্যবাদ! আবার আসবেন।')}</div>
         </div>
       `;
     }
 
     function escapeHTML(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function executeThermalPrint(payload) {
-      // Inject exact @page size rule before printing
-      document.getElementById('dynamic-page-style').textContent =
-        `@page { size: ${settings.paperWidth}mm auto; margin: 0; }`;
-
+      document.getElementById('dynamic-page-style').textContent = `@page { size: ${settings.paperWidth}mm auto; margin: 0; }`;
       const area = document.getElementById('thermal-print-area');
       area.classList.remove('print-58', 'print-80');
       area.classList.add(settings.paperWidth === '80' ? 'print-80' : 'print-58');
       area.innerHTML = buildThermalHTML(payload);
-
-      setTimeout(() => {
-        window.print();
-      }, 60);
+      setTimeout(() => window.print(), 60);
     }
+
+    // Cloud Sync Callbacks
+    window._applyCloudCoupons = function(list) {
+      coupons = list;
+      updateHomeStats();
+      renderRecentCoupons();
+      populateMonthSelectors();
+      renderCouponsTable();
+      updateLotteryStats();
+      if (!currentTicket && coupons.length > 0) displayTicketPreview(coupons[0], false);
+    };
+    window._applyCloudWinners = function(list) {
+      winners = list;
+      renderWinnersTable();
+    };
+    window._applyCloudSettings = function(cloudSettings) {
+      settings = { ...DEFAULT_SETTINGS, ...cloudSettings };
+      applySettingsToUI();
+      if (currentTicket) displayTicketPreview(currentTicket, false);
+    };
 
     // ================== 1-CLICK COUPON GENERATION ==================
     function generateUniqueCode(year) {
       const prefix = (settings.prefix || 'SPN').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) || 'SPN';
       const existing = new Set(coupons.map(c => c.code));
-      let code = '';
-      let attempts = 0;
-
+      let code = '', attempts = 0;
       do {
-        const rand = Math.floor(1000 + Math.random() * 9000);
-        code = `${prefix}-${year}-${rand}`;
+        code = `${prefix}-${year}-${Math.floor(1000 + Math.random() * 9000)}`;
         attempts++;
-        if (attempts > 800) {
-          code = `${prefix}-${year}-${Math.floor(10000 + Math.random() * 90000)}`;
-        }
-      } while (existing.has(code));
-
+      } while (existing.has(code) && attempts < 500);
+      if (existing.has(code)) code = `${prefix}-${year}-${String(Date.now()).slice(-5)}`;
       return code;
     }
 
     function generateInstantCoupon() {
       const now = new Date();
-      const dateISO = getTodayISO();
+      const year = now.getFullYear();
+      const dateISO = `${year}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const coupon = {
-        id: 'C-' + Date.now() + '-' + Math.floor(Math.random() * 100),
-        code: generateUniqueCode(now.getFullYear()),
+        id: 'C-' + Date.now(),
+        code: generateUniqueCode(year),
         dateISO,
         month: dateISO.slice(0, 7),
         dateDisplay: now.toLocaleDateString('en-GB'),
-        timeDisplay: now.toLocaleTimeString('en-US', {
-          hour: '2-digit', minute: '2-digit', hour12: true
-        }),
+        timeDisplay: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
         createdAt: now.toISOString()
       };
-
       coupons.unshift(coupon);
       saveData();
+      if (window.cloudAPI) window.cloudAPI.saveCoupon(coupon);
       displayTicketPreview(coupon, true);
       updateHomeStats();
       renderRecentCoupons();
       populateMonthSelectors();
       renderCouponsTable();
+      updateLotteryStats();
       showToast(`নতুন কুপন তৈরি হয়েছে: ${coupon.code}`);
 
       if (settings.autoPrint) {
-        if (printerState.mode) {
-          directPrintPayload(coupon);
-        } else {
-          executeThermalPrint(coupon);
-        }
+        if (printerState.mode) directPrintPayload(coupon);
+        else executeThermalPrint(coupon);
       }
     }
 
@@ -1406,21 +1022,16 @@
       currentTicket = coupon;
       document.getElementById('ticket-empty-state').classList.add('hidden');
       document.getElementById('ticket-preview-container').classList.remove('hidden');
-
       const badge = document.getElementById('preview-status-badge');
       badge.textContent = isFresh ? 'নতুন তৈরি' : 'প্রিভিউ';
       badge.className = isFresh
         ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700'
         : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700';
-
       document.getElementById('live-thermal-receipt').innerHTML = buildThermalHTML(coupon);
       lucide.createIcons();
     }
 
-    function printCurrentTicket() {
-      if (!currentTicket) return;
-      executeThermalPrint(currentTicket);
-    }
+    function printCurrentTicket() { if (currentTicket) executeThermalPrint(currentTicket); }
 
     function updateHomeStats() {
       const today = getTodayISO();
@@ -1434,14 +1045,12 @@
       const container = document.getElementById('recent-coupons-list');
       const emptyEl = document.getElementById('recent-empty');
       const recent = coupons.slice(0, 5);
-
       if (recent.length === 0) {
         container.innerHTML = '';
         emptyEl.classList.remove('hidden');
         return;
       }
       emptyEl.classList.add('hidden');
-
       container.innerHTML = recent.map(c => `
         <div class="rounded-2xl border border-gray-200 bg-gray-50 p-3 flex flex-col justify-between gap-2">
           <div onclick="viewCoupon('${c.id}')" class="cursor-pointer text-center">
@@ -1453,7 +1062,7 @@
               <i data-lucide="zap" class="w-3 h-3"></i> Direct
             </button>
             <button onclick="reprintById('${c.id}')" class="py-1.5 rounded-xl bg-black hover:bg-gray-800 text-white text-[10px] font-bold flex items-center justify-center gap-1 transition">
-              <i data-lucide="printer" class="w-3 h-3"></i> Browser
+              <i data-lucide="printer" class="w-3 h-3"></i> Print
             </button>
           </div>
         </div>
@@ -1463,22 +1072,23 @@
 
     function copyCurrentCode() {
       if (!currentTicket) return;
-      const textArea = document.createElement('textarea');
-      textArea.value = currentTicket.code;
-      document.body.appendChild(textArea);
-      textArea.select();
+      const ta = document.createElement('textarea');
+      ta.value = currentTicket.code;
+      document.body.appendChild(ta);
+      ta.select();
       document.execCommand('copy');
-      document.body.removeChild(textArea);
+      document.body.removeChild(ta);
       showToast(`কপি হয়েছে: ${currentTicket.code}`);
     }
 
-    function shareWhatsAppForCoupon(coupon) {
+    function shareCurrentWhatsApp() {
+      if (!currentTicket) return;
       const msg =
 `🎟️ *${settings.shopName}*
 📍 ${settings.address}
 ${settings.phone ? `📞 ফোন: ${settings.phone}\n` : ''}
-আপনার লাকি ড্র কুপন কোড: *${coupon.code}*
-📅 তারিখ ও সময়: ${coupon.dateDisplay} | ${coupon.timeDisplay}
+আপনার লাকি ড্র কুপন কোড: *${currentTicket.code}*
+📅 তারিখ ও সময়: ${currentTicket.dateDisplay} | ${currentTicket.timeDisplay}
 🎁 পুরস্কার: ${settings.defaultPrize}
 
 স্লিপটি যত্ন করে রাখুন। মাসের শেষে লটারির মাধ্যমে পুরস্কার দেওয়া হবে।
@@ -1486,103 +1096,48 @@ ${settings.footerNote}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
-    function shareCurrentWhatsApp() {
-      if (!currentTicket) return;
-      shareWhatsAppForCoupon(currentTicket);
-    }
-
-    // Download Thermal Slip as crisp B&W JPEG
     function downloadTicketCanvas(code, dateStr, timeStr, isWinner = false, prize = '', drawDate = '') {
       const canvas = document.createElement('canvas');
       canvas.width = 560;
       canvas.height = 640;
       const ctx = canvas.getContext('2d');
-
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
+      ctx.fillRect(0, 0, 560, 640);
       ctx.strokeStyle = '#000000';
       ctx.lineWidth = 4;
-      ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
-
+      ctx.strokeRect(18, 18, 524, 604);
       ctx.fillStyle = '#000000';
       ctx.textAlign = 'center';
-
       ctx.font = 'bold 28px "Noto Sans Bengali", Inter, sans-serif';
       ctx.fillText(settings.shopName, 280, 74);
-
       ctx.font = '16px "Noto Sans Bengali", Inter, sans-serif';
       wrapText(ctx, settings.address, 280, 108, 480, 22);
       if (settings.phone) {
         ctx.font = 'bold 16px Inter, sans-serif';
         ctx.fillText(`Ph: ${settings.phone}`, 280, 134);
       }
-
-      // Dashed divider
       ctx.setLineDash([8, 6]);
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(42, 154);
-      ctx.lineTo(518, 154);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(42, 154); ctx.lineTo(518, 154); ctx.stroke();
       ctx.setLineDash([]);
-
       ctx.font = 'bold 20px Inter, sans-serif';
       ctx.fillText(isWinner ? '★ LUCKY DRAW WINNER ★' : '★ LUCKY DRAW COUPON ★', 280, 194);
       ctx.font = 'bold 18px "Noto Sans Bengali", Inter, sans-serif';
       ctx.fillText(isWinner ? 'মাসিক লটারি বিজয়ী স্লিপ' : (settings.subTitle || 'মাসিক লটারি কুপন'), 280, 222);
-
-      // Boxed Coupon Code
       ctx.lineWidth = 4;
       ctx.strokeRect(56, 246, 448, 86);
       ctx.font = 'bold 46px "Courier New", monospace';
       ctx.fillText(code, 280, 304);
-
-      // Simple Barcode lines
-      if (settings.showBarcode) {
-        const bars = [2, 1, 1, 2, 1, 1];
-        for (let i = 0; i < code.length; i++) {
-          const ch = code.charCodeAt(i);
-          bars.push((ch % 3) + 1, ((ch >> 1) % 2) + 1, ((ch >> 2) % 3) + 1, ((ch >> 3) % 2) + 1);
-        }
-        bars.push(2, 1, 2, 1, 2);
-        const totalU = bars.reduce((a, b) => a + b, 0);
-        const bw = 320;
-        const unit = bw / totalU;
-        let x = 120;
-        bars.forEach((w, idx) => {
-          if (idx % 2 === 0) ctx.fillRect(x, 354, w * unit, 54);
-          x += w * unit;
-        });
-      }
-
       ctx.font = 'bold 20px Inter, sans-serif';
-      ctx.fillText(`${dateStr}  |  ${timeStr}`, 280, 444);
+      ctx.fillText(`${dateStr}  |  ${timeStr}`, 280, 404);
       if (isWinner && drawDate) {
         ctx.font = 'bold 18px "Noto Sans Bengali", Inter, sans-serif';
-        ctx.fillText(`ড্র তারিখ: ${drawDate}`, 280, 474);
+        ctx.fillText(`ড্র তারিখ: ${drawDate}`, 280, 434);
       }
-
-      ctx.setLineDash([8, 6]);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(42, 496);
-      ctx.lineTo(518, 496);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
       ctx.font = 'bold 18px "Noto Sans Bengali", Inter, sans-serif';
-      ctx.fillText(`পুরস্কার: ${prize || settings.defaultPrize}`, 280, 528);
-
-      ctx.font = '15px "Noto Sans Bengali", Inter, sans-serif';
-      const rule = isWinner
-        ? 'অভিনন্দন! দোকানে এসে আপনার পুরস্কার সংগ্রহ করুন।'
-        : 'স্লিপটি যত্ন করে রাখুন। মাসের শেষে লটারির মাধ্যমে পুরস্কার দেওয়া হবে।';
-      wrapText(ctx, rule, 280, 558, 460, 20);
-
+      ctx.fillText(`পুরস্কার: ${prize || settings.defaultPrize}`, 280, 490);
       ctx.font = 'bold 16px "Noto Sans Bengali", Inter, sans-serif';
-      ctx.fillText(settings.footerNote || 'ধন্যবাদ! আবার আসবেন।', 280, 604);
-
+      ctx.fillText(settings.footerNote || 'ধন্যবাদ! আবার আসবেন।', 280, 560);
       const link = document.createElement('a');
       link.download = `${isWinner ? 'Winner' : 'Coupon'}-${code}.jpg`;
       link.href = canvas.toDataURL('image/jpeg', 0.94);
@@ -1599,16 +1154,13 @@ ${settings.footerNote}`;
           ctx.fillText(line.trim(), x, y);
           line = words[n] + ' ';
           y += lineHeight;
-        } else {
-          line = testLine;
-        }
+        } else { line = testLine; }
       }
       ctx.fillText(line.trim(), x, y);
     }
 
     function downloadCurrentTicketImage() {
-      if (!currentTicket) return;
-      downloadTicketCanvas(currentTicket.code, currentTicket.dateDisplay, currentTicket.timeDisplay, false);
+      if (currentTicket) downloadTicketCanvas(currentTicket.code, currentTicket.dateDisplay, currentTicket.timeDisplay, false);
     }
 
     // ================== ALL COUPONS TABLE ==================
@@ -1617,13 +1169,10 @@ ${settings.footerNote}`;
       const set = new Set([currentMonth]);
       coupons.forEach(c => set.add(c.month));
       const sorted = Array.from(set).sort().reverse();
-
       const filterEl = document.getElementById('filter-month');
       const prevF = filterEl.value || currentMonth;
-      filterEl.innerHTML = `<option value="ALL">সব মাস (All Months)</option>` +
-        sorted.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
+      filterEl.innerHTML = `<option value="ALL">সব মাস (All Months)</option>` + sorted.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
       filterEl.value = (sorted.includes(prevF) || prevF === 'ALL') ? prevF : currentMonth;
-
       const lotEl = document.getElementById('lottery-month');
       const prevL = lotEl.value || currentMonth;
       lotEl.innerHTML = sorted.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
@@ -1634,20 +1183,13 @@ ${settings.footerNote}`;
       const month = document.getElementById('filter-month').value;
       const query = document.getElementById('search-coupons').value.trim().toLowerCase();
       const tbody = document.getElementById('coupons-table-body');
-
-      const filtered = coupons.filter(c => {
-        const matchM = month === 'ALL' || c.month === month;
-        const matchQ = !query || c.code.toLowerCase().includes(query);
-        return matchM && matchQ;
-      });
-
+      const filtered = coupons.filter(c => (month === 'ALL' || c.month === month) && (!query || c.code.toLowerCase().includes(query)));
       if (filtered.length === 0) {
         tbody.innerHTML = '';
         document.getElementById('table-empty').classList.remove('hidden');
         return;
       }
       document.getElementById('table-empty').classList.add('hidden');
-
       tbody.innerHTML = filtered.map((c, idx) => `
         <tr class="hover:bg-indigo-50/40 transition">
           <td class="py-3 px-4 text-gray-500 font-medium">${idx + 1}</td>
@@ -1656,23 +1198,14 @@ ${settings.footerNote}`;
           <td class="py-3 px-4 text-gray-600 whitespace-nowrap">${c.timeDisplay}</td>
           <td class="py-3 px-4">
             <div class="flex items-center justify-center gap-1.5">
-              <button title="Direct Print (ESC/POS)" onclick="directPrintById('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold flex items-center gap-1 transition">
-                <i data-lucide="zap" class="w-3.5 h-3.5"></i> Direct
-              </button>
-              <button title="Browser Print (58/80mm)" onclick="reprintById('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-black text-white hover:bg-gray-800 text-xs font-bold flex items-center gap-1 transition">
-                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Browser
-              </button>
-              <button title="Preview" onclick="viewCoupon('${c.id}')" class="p-2 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition">
-                <i data-lucide="eye" class="w-4 h-4"></i>
-              </button>
-              <button title="Delete" onclick="deleteCoupon('${c.id}')" class="p-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
+              <button title="Direct Print" onclick="directPrintById('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold">Direct</button>
+              <button title="Browser Print" onclick="reprintById('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-black text-white hover:bg-gray-800 text-xs font-bold">Print</button>
+              <button title="Preview" onclick="viewCoupon('${c.id}')" class="p-2 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100"><i data-lucide="eye" class="w-4 h-4"></i></button>
+              <button title="Delete" onclick="deleteCoupon('${c.id}')" class="p-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
             </div>
           </td>
         </tr>
       `).join('');
-
       lucide.createIcons();
     }
 
@@ -1697,71 +1230,39 @@ ${settings.footerNote}`;
       showConfirm('কুপন মুছে ফেলুন', `আপনি কি নিশ্চিত যে কুপন ${found.code} মুছে ফেলতে চান?`, () => {
         coupons = coupons.filter(c => c.id !== id);
         saveData();
-        updateHomeStats();
-        renderRecentCoupons();
-        renderCouponsTable();
-        updateLotteryStats();
+        if (window.cloudAPI) window.cloudAPI.deleteCoupon(id);
+        updateHomeStats(); renderRecentCoupons(); renderCouponsTable(); updateLotteryStats();
         showToast('কুপন মুছে ফেলা হয়েছে।');
       });
     }
 
     function clearSelectedMonth() {
       const month = document.getElementById('filter-month').value;
-      if (month === 'ALL') {
-        showConfirm('সব কুপন মুছে ফেলুন', 'আপনি কি সব মাসের সব কুপন মুছে ফেলতে চান?', () => {
-          coupons = [];
-          saveData();
-          updateHomeStats();
-          renderRecentCoupons();
-          renderCouponsTable();
-          updateLotteryStats();
-          showToast('সব কুপন মুছে ফেলা হয়েছে।');
-        });
-      } else {
-        const count = coupons.filter(c => c.month === month).length;
-        if (count === 0) {
-          showToast('এই মাসে মুছে ফেলার মতো কোনো কুপন নেই।', 'error');
-          return;
-        }
-        showConfirm('মাসের কুপন মুছে ফেলুন', `${formatMonthLabel(month)} মাসের সব ${count}টি কুপন মুছে ফেলতে চান?`, () => {
-          coupons = coupons.filter(c => c.month !== month);
-          saveData();
-          updateHomeStats();
-          renderRecentCoupons();
-          renderCouponsTable();
-          updateLotteryStats();
-          showToast(`${formatMonthLabel(month)} মুছে ফেলা হয়েছে।`);
-        });
-      }
+      showConfirm('কুপন মুছে ফেলুন', month === 'ALL' ? 'সব মাসের সব কুপন মুছে ফেলতে চান?' : `${formatMonthLabel(month)} মাসের সব কুপন মুছে ফেলতে চান?`, () => {
+        coupons = month === 'ALL' ? [] : coupons.filter(c => c.month !== month);
+        saveData();
+        updateHomeStats(); renderRecentCoupons(); renderCouponsTable(); updateLotteryStats();
+        showToast('কুপন মুছে ফেলা হয়েছে।');
+      });
     }
 
     function exportCSV() {
-      if (coupons.length === 0) {
-        showToast('Export করার মতো কোনো কুপন নেই।', 'error');
-        return;
-      }
+      if (coupons.length === 0) { showToast('Export করার মতো কোনো কুপন নেই।', 'error'); return; }
       const headers = ['SL', 'Coupon Code', 'Date', 'Time', 'Month'];
       const rows = coupons.map((c, i) => [i + 1, c.code, c.dateDisplay, `"${c.timeDisplay}"`, c.month]);
       const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
       a.download = `SPN-Coupons-${getTodayISO()}.csv`;
       a.click();
-      URL.revokeObjectURL(url);
-      showToast('CSV ফাইল ডাউনলোড হয়েছে!');
+      showToast('CSV ডাউনলোড হয়েছে!');
     }
 
     function backupJSON() {
-      const payload = { settings, coupons, winners, exportedAt: new Date().toISOString() };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ settings, coupons, winners }, null, 2)], { type: 'application/json' }));
       a.download = `SPN-Backup-${getTodayISO()}.json`;
       a.click();
-      URL.revokeObjectURL(url);
       showToast('JSON ব্যাকআপ ডাউনলোড হয়েছে!');
     }
 
@@ -1775,18 +1276,9 @@ ${settings.footerNote}`;
           if (Array.isArray(data.coupons)) coupons = data.coupons;
           if (Array.isArray(data.winners)) winners = data.winners;
           if (data.settings) settings = { ...DEFAULT_SETTINGS, ...data.settings };
-          saveData();
-          applySettingsToUI();
-          populateMonthSelectors();
-          updateHomeStats();
-          renderRecentCoupons();
-          renderCouponsTable();
-          renderWinnersTable();
-          updateLotteryStats();
+          saveData(); applySettingsToUI(); populateMonthSelectors(); updateHomeStats(); renderRecentCoupons(); renderCouponsTable(); renderWinnersTable(); updateLotteryStats();
           showToast('ব্যাকআপ রিস্টোর সফল হয়েছে!');
-        } catch (err) {
-          showToast('ভুল JSON ব্যাকআপ ফাইল।', 'error');
-        }
+        } catch (err) { showToast('ভুল JSON ব্যাকআপ ফাইল।', 'error'); }
       };
       reader.readAsText(file);
       event.target.value = '';
@@ -1795,15 +1287,12 @@ ${settings.footerNote}`;
     // ================== MONTHLY LOTTERY ==================
     function updateLotteryStats() {
       const month = document.getElementById('lottery-month').value;
-      const eligible = coupons.filter(c => c.month === month);
-      document.getElementById('lottery-eligible-count').textContent = eligible.length;
+      document.getElementById('lottery-eligible-count').textContent = coupons.filter(c => c.month === month).length;
     }
 
     function fireConfetti() {
       if (typeof confetti === 'function') {
         confetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
-        setTimeout(() => confetti({ particleCount: 70, angle: 60, spread: 55, origin: { x: 0 } }), 250);
-        setTimeout(() => confetti({ particleCount: 70, angle: 120, spread: 55, origin: { x: 1 } }), 400);
       }
     }
 
@@ -1812,59 +1301,37 @@ ${settings.footerNote}`;
       const month = document.getElementById('lottery-month').value;
       const prize = document.getElementById('lottery-prize').value.trim() || settings.defaultPrize;
       const eligible = coupons.filter(c => c.month === month);
-
-      if (eligible.length === 0) {
-        showToast(`${formatMonthLabel(month)} মাসে কোনো কুপন নেই!`, 'error');
-        return;
-      }
-
+      if (eligible.length === 0) { showToast(`${formatMonthLabel(month)} মাসে কোনো কুপন নেই!`, 'error'); return; }
       isDrawing = true;
-      const btn = document.getElementById('start-draw-btn');
-      btn.disabled = true;
+      document.getElementById('start-draw-btn').disabled = true;
       document.getElementById('winner-reveal-box').classList.add('hidden');
-
       const codeEl = document.getElementById('draw-display-code');
       const subEl = document.getElementById('draw-display-sub');
-      subEl.textContent = `${eligible.length}টি কুপনের মধ্যে থেকে বিজয়ী বাছাই চলছে...`;
-
       const winningCoupon = eligible[Math.floor(Math.random() * eligible.length)];
-      const duration = 3400;
       const startTime = performance.now();
-
       function tick(now) {
-        const elapsed = now - startTime;
-        if (elapsed < duration) {
+        if (now - startTime < 3000) {
           codeEl.textContent = eligible[Math.floor(Math.random() * eligible.length)].code;
-          const progress = elapsed / duration;
-          const delay = 45 + Math.pow(progress, 2.2) * 210;
-          setTimeout(() => requestAnimationFrame(tick), delay);
+          setTimeout(() => requestAnimationFrame(tick), 60);
         } else {
-          const drawDateStr = new Date().toLocaleDateString('en-GB');
-          codeEl.textContent = winningCoupon.code;
-          subEl.textContent = `🎉 ${formatMonthLabel(month)} মাসের বিজয়ী!`;
-
           const record = {
-            id: 'W-' + Date.now(),
-            month,
-            code: winningCoupon.code,
-            issueDate: winningCoupon.dateDisplay,
-            issueTime: winningCoupon.timeDisplay,
-            prize,
-            drawDate: drawDateStr
+            id: 'W-' + Date.now(), month, code: winningCoupon.code,
+            issueDate: winningCoupon.dateDisplay, issueTime: winningCoupon.timeDisplay,
+            prize, drawDate: new Date().toLocaleDateString('en-GB')
           };
-
+          codeEl.textContent = record.code;
+          subEl.textContent = `🎉 ${formatMonthLabel(month)} মাসের বিজয়ী!`;
           currentWinner = record;
           winners.unshift(record);
           saveData();
+          if (window.cloudAPI) window.cloudAPI.saveWinner(record);
           renderWinnersTable();
-
           document.getElementById('win-prize-badge').textContent = prize;
           document.getElementById('win-issue-dt').textContent = `${record.issueDate} | ${record.issueTime}`;
           document.getElementById('win-draw-date').textContent = record.drawDate;
           document.getElementById('winner-reveal-box').classList.remove('hidden');
-
           fireConfetti();
-          btn.disabled = false;
+          document.getElementById('start-draw-btn').disabled = false;
           isDrawing = false;
           showToast(`বিজয়ী কুপন: ${record.code}!`);
         }
@@ -1874,41 +1341,16 @@ ${settings.footerNote}`;
 
     function printWinnerSlip() {
       if (!currentWinner) return;
-      executeThermalPrint({
-        code: currentWinner.code,
-        dateDisplay: currentWinner.issueDate,
-        timeDisplay: currentWinner.issueTime,
-        isWinner: true,
-        prize: currentWinner.prize,
-        drawDate: currentWinner.drawDate
-      });
+      executeThermalPrint({ code: currentWinner.code, dateDisplay: currentWinner.issueDate, timeDisplay: currentWinner.issueTime, isWinner: true, prize: currentWinner.prize, drawDate: currentWinner.drawDate });
     }
 
     function downloadWinnerImage() {
-      if (!currentWinner) return;
-      downloadTicketCanvas(
-        currentWinner.code,
-        currentWinner.issueDate,
-        currentWinner.issueTime,
-        true,
-        currentWinner.prize,
-        currentWinner.drawDate
-      );
+      if (currentWinner) downloadTicketCanvas(currentWinner.code, currentWinner.issueDate, currentWinner.issueTime, true, currentWinner.prize, currentWinner.drawDate);
     }
 
     function shareWinnerWhatsApp(record = currentWinner) {
       if (!record) return;
-      const msg =
-`🎉 অভিনন্দন! মাসিক লটারি রেজাল্ট 🎉
-*${settings.shopName}*
-📍 ${settings.address}
-
-🏆 *বিজয়ী কুপন কোড:* ${record.code}
-🎁 *পুরস্কার:* ${record.prize}
-📅 *মাস:* ${formatMonthLabel(record.month)}
-🕒 *কুপন ইস্যু সময়:* ${record.issueDate} | ${record.issueTime}
-
-এই স্লিপটি যার কাছে আছে, অনুগ্রহ করে আমাদের দোকানে এসে পুরস্কার সংগ্রহ করুন! 🙏`;
+      const msg = `🎉 *${settings.shopName}* — মাসিক লটারি বিজয়ী!\n🏆 কোড: *${record.code}*\n🎁 পুরস্কার: ${record.prize}\n📅 মাস: ${formatMonthLabel(record.month)}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
@@ -1920,28 +1362,18 @@ ${settings.footerNote}`;
         return;
       }
       document.getElementById('winners-empty').classList.add('hidden');
-
       tbody.innerHTML = winners.map(w => `
         <tr class="hover:bg-amber-50/40 transition">
-          <td class="py-3 px-4 font-semibold text-gray-800 whitespace-nowrap">${formatMonthLabel(w.month)}</td>
-          <td class="py-3 px-4 font-mono font-bold text-indigo-700 text-base whitespace-nowrap">${w.code}</td>
-          <td class="py-3 px-4 text-gray-600 whitespace-nowrap">${w.issueDate} | ${w.issueTime}</td>
-          <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">${w.prize}</span></td>
-          <td class="py-3 px-4 text-gray-500 whitespace-nowrap">${w.drawDate}</td>
+          <td class="py-3 px-4 font-semibold">${formatMonthLabel(w.month)}</td>
+          <td class="py-3 px-4 font-mono font-bold text-indigo-700">${w.code}</td>
+          <td class="py-3 px-4 text-gray-600">${w.issueDate} | ${w.issueTime}</td>
+          <td class="py-3 px-4">${w.prize}</td>
+          <td class="py-3 px-4 text-gray-500">${w.drawDate}</td>
           <td class="py-3 px-4 text-center">
             <div class="flex items-center justify-center gap-1.5">
-              <button title="Direct Print (ESC/POS)" onclick="directReprintWinner('${w.id}')" class="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">
-                <i data-lucide="zap" class="w-4 h-4"></i>
-              </button>
-              <button title="Browser Print (58/80mm)" onclick="reprintWinner('${w.id}')" class="p-1.5 rounded-lg bg-black text-white hover:bg-gray-800 transition">
-                <i data-lucide="printer" class="w-4 h-4"></i>
-              </button>
-              <button title="Share WhatsApp" onclick="shareWinnerById('${w.id}')" class="p-1.5 rounded-lg bg-teal-50 text-teal-600 hover:bg-teal-100 transition">
-                <i data-lucide="message-circle" class="w-4 h-4"></i>
-              </button>
-              <button title="Delete Winner" onclick="deleteWinner('${w.id}')" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
+              <button onclick="directReprintWinner('${w.id}')" class="p-1.5 rounded-lg bg-emerald-600 text-white"><i data-lucide="zap" class="w-4 h-4"></i></button>
+              <button onclick="reprintWinner('${w.id}')" class="p-1.5 rounded-lg bg-black text-white"><i data-lucide="printer" class="w-4 h-4"></i></button>
+              <button onclick="deleteWinner('${w.id}')" class="p-1.5 rounded-lg bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
             </div>
           </td>
         </tr>
@@ -1951,20 +1383,14 @@ ${settings.footerNote}`;
 
     function reprintWinner(id) {
       const found = winners.find(w => w.id === id);
-      if (!found) return;
-      currentWinner = found;
-      printWinnerSlip();
-    }
-
-    function shareWinnerById(id) {
-      const found = winners.find(w => w.id === id);
-      if (found) shareWinnerWhatsApp(found);
+      if (found) { currentWinner = found; printWinnerSlip(); }
     }
 
     function deleteWinner(id) {
       showConfirm('বিজয়ী রেকর্ড মুছুন', 'আপনি কি এই বিজয়ী রেকর্ডটি মুছে ফেলতে চান?', () => {
         winners = winners.filter(w => w.id !== id);
         saveData();
+        if (window.cloudAPI) window.cloudAPI.deleteWinner(id);
         renderWinnersTable();
         showToast('বিজয়ী রেকর্ড মুছে ফেলা হয়েছে।');
       });
@@ -1986,11 +1412,41 @@ ${settings.footerNote}`;
       settings.showBarcode = document.getElementById('set-show-barcode').checked;
       settings.autoCut = document.getElementById('set-auto-cut').checked;
       settings.autoPrint = document.getElementById('set-auto-print').checked;
-
       saveData();
+      if (window.cloudAPI) window.cloudAPI.saveSettings(settings);
       applySettingsToUI();
       if (currentTicket) displayTicketPreview(currentTicket, false);
       showToast('সেটিংস সেভ করা হয়েছে!');
+    });
+
+    // Keyboard shortcut (Enter / Space) on Generate tab
+    document.addEventListener('keydown', (e) => {
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      const genVisible = !document.getElementById('tab-generate').classList.contains('hidden');
+      if (genVisible && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        generateInstantCoupon();
+      }
+    });
+
+    // ================== INIT ON LOAD ==================
+    window.addEventListener('DOMContentLoaded', () => {
+      settings = { ...DEFAULT_SETTINGS, ...loadJSON(STORAGE_KEYS.settings, {}) };
+      coupons = loadJSON(STORAGE_KEYS.coupons, []);
+      winners = loadJSON(STORAGE_KEYS.winners, []);
+      applySettingsToUI();
+      updateLiveClock();
+      setInterval(updateLiveClock, 1000);
+      populateMonthSelectors();
+      updateHomeStats();
+      renderRecentCoupons();
+      renderCouponsTable();
+      renderWinnersTable();
+      updateLotteryStats();
+      updatePrinterStatusUI();
+      if (coupons.length > 0) displayTicketPreview(coupons[0], false);
+      lucide.createIcons();
     });
   </script>
 </body>
